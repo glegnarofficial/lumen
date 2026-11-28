@@ -1,5 +1,11 @@
 # Was ist neu in Lumen
 
+## 2.9.0
+- Neu: Plugins! Unter „Erweiterungen → Plugins“ zusätzliche Funktionen installieren, an- und ausschalten oder entfernen
+- Erstes Plugin „Lüftersteuerung“: leise im Alltag, kühl beim Zocken – schaltet Fan-Control-Profile automatisch um, sobald ein Spiel läuft
+- Eigenes Lüfter-Profil pro Spiel, Rückschalt-Verzögerung nach dem Spielen, Hitze-Warnung für die Grafikkarte
+- Lumen erkennt laufende Spiele jetzt selbst – auch wenn sie nicht über Lumen gestartet wurden
+
 ## 2.8.0
 - Shop neu aufgeräumt: Suche oben, darunter klare Leiste mit Bereich, Quellen und Sortierung
 - Filter in Gruppen: Preis, Bewertung und Extras – auf einen Blick, was aktiv ist

@@ -89,6 +89,42 @@ def _src_toggle():
 
 check("Quellen an/aus (live)", _src_toggle)
 
+
+def _plugins_live():
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    import plugins
+    root = Path(tempfile.mkdtemp())
+    state, events = {}, []
+    game_dir = root / "Games" / "TestSpiel"
+    game_dir.mkdir(parents=True)
+    exe = game_dir / "testspiel.exe"
+    shutil.copy(r"C:\Windows\System32\ping.exe", exe)
+    games = [{"id": "test:1", "name": "Testspiel", "install_dir": str(game_dir)}]
+    m = plugins.PluginManager(root / "plugins", state, lambda: None, lambda: games,
+                              lambda e, p: events.append(e), lambda t, b: None, lambda *a: None, lambda u: None)
+    cat = [c["id"] for c in m.catalog()]
+    m.install("fancontrol")
+    ui = m.ui("fancontrol")
+    assert ui["ok"], ui
+    procs = len(plugins.process_paths())
+    proc = subprocess.Popen([str(exe), "-n", "8", "127.0.0.1"], stdout=subprocess.DEVNULL)
+    time.sleep(1.5)
+    started = list(m.watcher.scan())
+    proc.kill(); proc.wait()
+    time.sleep(0.5)
+    after = list(m.watcher.scan())
+    assert started == ["test:1"] and after == [], (started, after)
+    gpu = m.loaded["fancontrol"].gpu()
+    m.uninstall("fancontrol")
+    return {"katalog": cat, "prozesse": procs, "erkannt": started, "events": sorted(set(events)),
+            "bausteine": len(ui["blocks"]), "gpu": gpu}
+
+
+check("Plugins + Spiel-Erkennung", _plugins_live)
+
 # ---- Diagnose: Rohdaten einzelner Endpunkte
 import urllib.request  # noqa: E402
 

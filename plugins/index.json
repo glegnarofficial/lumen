@@ -1,0 +1,23 @@
+{
+  "plugins": [
+    {
+      "id": "fancontrol",
+      "name": "Lüftersteuerung",
+      "version": "1.0.0",
+      "author": "Lumen",
+      "icon": "fan",
+      "color": "#5ad1ff",
+      "min_lumen": "2.9.0",
+      "summary": "Leise im Alltag, kühl beim Zocken – schaltet Fan-Control-Profile automatisch, wenn ein Spiel läuft.",
+      "description": "Arbeitet mit dem kostenlosen Fan Control zusammen: Lumen erkennt laufende Spiele und wechselt automatisch auf dein Spiel-Profil (auch pro Spiel), danach zurück auf leise. Zeigt Temperatur und Lüfter der Grafikkarte, warnt bei Hitze und kann optional alle Sensoren aus LibreHardwareMonitor anzeigen.",
+      "files": [
+        "plugin.json",
+        "plugin.py"
+      ],
+      "tags": [
+        "Hardware",
+        "Automatik"
+      ]
+    }
+  ]
+}

@@ -33,7 +33,7 @@ VSVersionInfo(
 & $Python -m pip install --quiet --upgrade pyinstaller
 & $Python -m PyInstaller --noconfirm --clean --windowed --onedir --name Lumen `
     --icon assets\lumen.ico `
-    --add-data "ui;ui" --add-data "assets;assets" --add-data "CHANGELOG.md;." `
+    --add-data "ui;ui" --add-data "assets;assets" --add-data "plugins;plugins" --add-data "CHANGELOG.md;." `
     --hidden-import webview.platforms.edgechromium --hidden-import webview.platforms.winforms `
     --hidden-import clr --collect-submodules webview `
     --version-file build\version_info.txt `

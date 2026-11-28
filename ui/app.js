@@ -16,6 +16,12 @@ const SOURCES = {
 };
 
 const ICONS = {
+  plug: '<svg viewBox="0 0 24 24"><path d="M9 3v4M15 3v4"/><path d="M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0z"/><path d="M12 16v5"/></svg>',
+  fan: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2c-.4-3 .3-6.2 3-6.7 2.3-.4 3.5 2.1 2 4-1.2 1.6-3 2.3-5 2.7"/><path d="M13.6 12.9c2.8 1.2 5.2 3.4 4.3 6-.8 2.2-3.5 2-4.5-.2-.8-1.8-.6-3.8 0-5.8"/><path d="M10.4 13c-2.4 1.8-5.6 2.8-7.3.7-1.5-1.8.1-4.1 2.5-3.8 2 .2 3.5 1.5 4.8 3.1"/></svg>',
+  thermo: '<svg viewBox="0 0 24 24"><path d="M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0z"/><path d="M12 10v6"/></svg>',
+  gauge: '<svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.3"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>',
   sort: '<svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h7M4 17h4"/><path d="M18 5v14m0 0-3-3m3 3 3-3"/></svg>',
   layers: '<svg viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5"/><path d="m3.5 16 8.5 4.5 8.5-4.5" opacity=".55"/></svg>',
   folder2: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>',
@@ -239,6 +245,9 @@ function renderNav() {
   </div>`;
   const hits = wish.items.filter((w) => w.hit).length;
   html += `<div class="nav-group"><div class="nav-label">Shop</div>${item('shop', 'Preisvergleich', icon('tag'), '')}${item('wishlist', 'Wunschliste', icon('heart'), hits ? `<span class="hit-badge">${hits}</span>` : (wish.keys.size || ''))}</div>`;
+  const plugItems = (plug.data?.installed || []).filter((p) => p.enabled && p.loaded)
+    .map((p) => item('plugin:' + p.id, p.name, icon(p.icon || 'plug'), plug.running.length && p.id === 'fancontrol' ? '<span class="live-dot" title="Spiel läuft"></span>' : '')).join('');
+  html += `<div class="nav-group"><div class="nav-label">Erweiterungen</div>${plugItems}${item('plugins', 'Plugins', icon('plug'), plugItems ? '' : '<span class="new-badge">Neu</span>')}</div>`;
   const hidden = state.games.filter((g) => g.hidden).length;
   if (hidden) html += `<div class="nav-group">${item('hidden', 'Ausgeblendet', icon('eyeOff'), hidden)}</div>`;
   $('#nav').innerHTML = html;
@@ -313,13 +322,16 @@ function wideEl(g) {
   return el;
 }
 
-const VIEWS_SECTIONS = ['home', 'library', 'shop', 'wishlist'];
+const VIEWS_SECTIONS = ['home', 'library', 'shop', 'wishlist', 'plugins'];
 
 function render() {
   renderNav();
-  const section = state.view === 'home' ? 'home' : state.view === 'shop' ? 'shop' : state.view === 'wishlist' ? 'wishlist' : 'library';
+  const isPlug = state.view === 'plugins' || state.view.startsWith('plugin:');
+  const section = state.view === 'home' ? 'home' : state.view === 'shop' ? 'shop' : state.view === 'wishlist' ? 'wishlist' : isPlug ? 'plugins' : 'library';
   VIEWS_SECTIONS.forEach((id) => { $('#' + id).hidden = id !== section; });
-  $('.topbar .search').style.visibility = section === 'shop' || section === 'wishlist' ? 'hidden' : '';
+  $('.topbar .search').style.visibility = ['shop', 'wishlist', 'plugins'].includes(section) ? 'hidden' : '';
+  if (!isPlug) stopPluginPoll();
+  if (section === 'plugins') { renderPlugins(); return; }
   if (section === 'home') { renderHome(); return; }
   if (section === 'shop') { renderShop(); return; }
   if (section === 'wishlist') { renderWishlist(); return; }
@@ -2021,6 +2033,190 @@ async function load() {
   animateNext = false;
 }
 
+/* ======================================================================= Plugins */
+const plug = { data: null, loading: false, ui: {}, lastJson: {}, timer: null, running: [], busy: null };
+
+async function loadPlugins(refresh = false) {
+  const res = await api('plugins_overview', refresh).catch(() => null);
+  if (res) plug.data = res;
+  renderNav();
+  return res;
+}
+
+function stopPluginPoll() { clearInterval(plug.timer); plug.timer = null; }
+
+function renderPlugins() {
+  if (!plug.data) { $('#plugins-body').innerHTML = '<div class="loading-row" style="padding:60px"><div class="spinner"></div>Lade Plugins …</div>'; loadPlugins().then(() => { if (state.view === 'plugins' || state.view.startsWith('plugin:')) renderPlugins(); }); return; }
+  if (state.view.startsWith('plugin:')) { renderPluginPage(state.view.slice(7)); return; }
+  stopPluginPoll();
+  const { installed = [], available = [] } = plug.data;
+  const card = (p) => `
+    <div class="plug-card ${p.installed && !p.enabled ? 'off' : ''}" style="--pc:${esc(p.color || 'var(--accent)')}">
+      <div class="plug-ico">${icon(p.icon || 'plug')}</div>
+      <div class="plug-main">
+        <div class="plug-title"><b>${esc(p.name)}</b><span class="plug-ver">v${esc(p.version || '?')}</span>${(p.tags || []).map((t) => `<span class="plug-tag">${esc(t)}</span>`).join('')}</div>
+        <p>${esc(p.summary || '')}</p>
+        ${p.error ? `<p class="bad">Fehler: ${esc(p.error)}</p>` : ''}
+      </div>
+      <div class="plug-actions">
+        ${p.installed ? `
+          ${p.update ? `<button class="btn-primary sm" data-plug-install="${p.id}">${icon('download')}Update auf ${esc(p.update)}</button>` : ''}
+          ${p.enabled && p.loaded ? `<button class="btn-ghost sm" data-goto-plugin="${p.id}">Öffnen</button>` : ''}
+          <button type="button" class="switch ${p.enabled ? 'on' : ''}" data-plug-toggle="${p.id}" title="${p.enabled ? 'Ausschalten' : 'Einschalten'}"><i></i></button>
+          <button class="icon-btn sm" data-plug-remove="${p.id}" title="Entfernen">${icon('trash')}</button>`
+        : `<button class="btn-primary sm" data-plug-install="${p.id}" ${plug.busy === p.id ? 'disabled' : ''}>${plug.busy === p.id ? '<span class="spinner sm"></span>Installiere …' : icon('download') + 'Installieren'}</button>`}
+      </div>
+    </div>`;
+  $('#plugins-body').innerHTML = `
+    <div class="plug-hero">
+      <div><span class="eyebrow">Erweiterungen</span><h1>Plugins</h1>
+      <p>Mach Lumen zu deinem Launcher: Plugins fügen neue Funktionen hinzu und lassen sich jederzeit an- und ausschalten oder wieder entfernen. Alle Plugins kommen geprüft aus dem offiziellen Lumen-Repository.</p></div>
+      <button class="btn-ghost sm" id="plug-refresh">${icon('refresh')}Katalog aktualisieren</button>
+    </div>
+    <div class="section-head"><h2>Installiert</h2><span class="count">${installed.length || ''}</span></div>
+    ${installed.length ? `<div class="plug-list">${installed.map(card).join('')}</div>` : '<div class="plug-empty">Noch keine Plugins installiert – such dir unten eins aus.</div>'}
+    <div class="section-head"><h2>Verfügbar</h2><span class="count">${available.length || ''}</span></div>
+    ${available.length ? `<div class="plug-list">${available.map(card).join('')}</div>` : '<div class="plug-empty">Du hast schon alle Plugins installiert. Neue kommen mit Lumen-Updates dazu.</div>'}`;
+}
+
+function renderPluginPage(pid) {
+  const p = (plug.data?.installed || []).find((x) => x.id === pid);
+  if (!p || !p.enabled) { state.view = 'plugins'; render(); return; }
+  $('#plugins-body').innerHTML = `
+    <div class="plug-page-head" style="--pc:${esc(p.color || 'var(--accent)')}">
+      <div class="plug-ico lg">${icon(p.icon || 'plug')}</div>
+      <div><span class="eyebrow">Plugin</span><h1>${esc(p.name)}</h1><p>${esc(p.description || p.summary || '')}</p></div>
+      <button class="btn-ghost sm" data-view-go="plugins">${icon('plug')}Alle Plugins</button>
+    </div>
+    <div class="plug-blocks" id="plug-blocks"><div class="loading-row" style="padding:40px"><div class="spinner"></div>Lade …</div></div>`;
+  plug.lastJson[pid] = null;
+  loadPluginUi(pid);
+  stopPluginPoll();
+  plug.timer = setInterval(() => { if (state.view === 'plugin:' + pid && !document.hidden) loadPluginUi(pid); }, 3000);
+}
+
+async function loadPluginUi(pid) {
+  const res = await api('plugin_ui', pid).catch((e) => ({ ok: false, error: String(e) }));
+  if (state.view !== 'plugin:' + pid) return;
+  const box = $('#plug-blocks');
+  if (!box) return;
+  const json = JSON.stringify(res);
+  if (json === plug.lastJson[pid]) return;
+  const focused = document.activeElement;
+  if (focused && box.contains(focused) && focused.matches('input, select')) return; // nicht beim Tippen überschreiben
+  plug.lastJson[pid] = json;
+  box.innerHTML = res.ok ? res.blocks.map(pluginBlock).join('') : `<div class="plug-notice bad"><b>Das Plugin hat einen Fehler</b><p>${esc(res.error)}</p></div>`;
+  box.dataset.pid = pid;
+}
+
+function pluginBlock(b, i) {
+  const opt = (o, v) => `<option value="${esc(o.value)}" ${String(o.value) === String(v ?? '') ? 'selected' : ''}>${esc(o.label)}</option>`;
+  const btn = (x) => `<button type="button" class="${x.primary ? 'btn-primary' : 'btn-ghost'} sm" data-pa="${esc(x.action)}" data-payload='${esc(JSON.stringify(x.payload ?? null))}'>${x.icon ? icon(x.icon) : ''}${esc(x.label)}</button>`;
+  switch (b.type) {
+    case 'status':
+      return `<div class="plug-stats">${b.items.map((x) => `
+        <div class="pstat ${x.tone || ''}">
+          <div class="pstat-top">${icon(x.icon || 'gauge')}<span>${esc(x.label)}</span></div>
+          <b>${esc(x.value)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}
+          ${x.meter !== undefined ? `<div class="pmeter"><i style="width:${Math.round(x.meter)}%"></i></div>` : ''}
+        </div>`).join('')}</div>`;
+    case 'notice':
+      return `<div class="plug-notice ${b.tone || 'info'}">${b.title ? `<b>${esc(b.title)}</b>` : ''}<p>${esc(b.text || '')}</p>
+        ${(b.actions || []).length ? `<div class="pbtns">${b.actions.map(btn).join('')}</div>` : ''}</div>`;
+    case 'heading':
+      return `<div class="phead"><h3>${esc(b.text)}</h3>${b.sub ? `<span>${esc(b.sub)}</span>` : ''}</div>`;
+    case 'text':
+      return `<p class="ptext ${b.tone || ''}">${esc(b.text)}</p>`;
+    case 'toggle':
+      return `<div class="prow"><div class="plabel"><b>${esc(b.label)}</b>${b.hint ? `<small>${esc(b.hint)}</small>` : ''}</div>
+        <button type="button" class="switch ${b.value ? 'on' : ''}" data-pset="${esc(b.key)}" data-kind="toggle" data-act="${esc(b.action || 'set')}"><i></i></button></div>`;
+    case 'select':
+      return `<div class="prow"><div class="plabel"><b>${esc(b.label)}</b>${b.hint ? `<small>${esc(b.hint)}</small>` : ''}</div>
+        <label class="bar-select"><select data-pset="${esc(b.key)}" data-act="${esc(b.action || 'set')}">${b.options.map((o) => opt(o, b.value)).join('')}</select></label></div>`;
+    case 'number':
+      return `<div class="prow"><div class="plabel"><b>${esc(b.label)}</b>${b.hint ? `<small>${esc(b.hint)}</small>` : ''}</div>
+        <label class="pnum"><input type="number" data-pset="${esc(b.key)}" data-act="${esc(b.action || 'set')}" value="${esc(b.value)}" min="${b.min ?? ''}" max="${b.max ?? ''}" step="${b.step ?? 1}"><span>${esc(b.unit || '')}</span></label></div>`;
+    case 'buttons':
+      return `<div class="pbtns">${b.items.map(btn).join('')}</div>`;
+    case 'list':
+      return `<div class="plist">${b.items.map((x) => `<div class="pli"><div><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div>
+        ${x.right ? `<span class="pright">${esc(x.right)}</span>` : ''}${x.action ? `<button class="link-btn" data-pa="${esc(x.action)}" data-payload='${esc(JSON.stringify(x.payload ?? null))}'>${esc(x.actionLabel || 'OK')}</button>` : ''}</div>`).join('')}</div>`;
+    case 'pair':
+      return `<form class="ppair" data-pair="${esc(b.action)}">${b.fields.map((f) => `<label class="bar-select"><select name="${esc(f.key)}" required>
+        <option value="">${esc(f.placeholder || '')}</option>${f.options.map((o) => opt(o, '')).join('')}</select></label>`).join('')}
+        <button type="submit" class="btn-primary sm">${icon('plus')}${esc(b.label || 'Hinzufügen')}</button></form>`;
+    default:
+      return '';
+  }
+}
+
+async function pluginAction(pid, action, payload) {
+  const res = await api('plugin_action', pid, action, payload).catch((e) => ({ ok: false, error: String(e) }));
+  if (!res.ok || res.error) toast(res.error || 'Fehler', 'alert', true);
+  else if (res.toast) toast(res.toast, 'plug');
+  plug.lastJson[pid] = null;
+  if (document.activeElement && $('#plug-blocks')?.contains(document.activeElement)) document.activeElement.blur();
+  loadPluginUi(pid);
+}
+
+function bindPluginEvents() {
+  const body = $('#plugins-body');
+  body.addEventListener('click', async (e) => {
+    const t = (sel) => e.target.closest(sel);
+    if (t('#plug-refresh')) { const b = t('#plug-refresh'); b.disabled = true; await loadPlugins(true); renderPlugins(); toast('Katalog aktualisiert', 'plug'); return; }
+    if (t('[data-view-go]')) { goView(t('[data-view-go]').dataset.viewGo); return; }
+    if (t('[data-goto-plugin]')) { goView('plugin:' + t('[data-goto-plugin]').dataset.gotoPlugin); return; }
+    const inst = t('[data-plug-install]');
+    if (inst) {
+      const id = inst.dataset.plugInstall;
+      plug.busy = id; renderPlugins();
+      const res = await api('plugin_install', id);
+      plug.busy = null;
+      if (res.ok) { plug.data = { installed: res.installed, available: res.available }; toast('Plugin installiert', 'plug'); renderNav(); }
+      else toast(res.error, 'alert', true);
+      renderPlugins();
+      return;
+    }
+    const tog = t('[data-plug-toggle]');
+    if (tog) {
+      const on = !tog.classList.contains('on');
+      tog.classList.toggle('on', on);
+      const res = await api('plugin_enable', tog.dataset.plugToggle, on);
+      if (res.ok) plug.data = { installed: res.installed, available: res.available };
+      else toast(res.error, 'alert', true);
+      renderNav(); renderPlugins();
+      return;
+    }
+    const rm = t('[data-plug-remove]');
+    if (rm) {
+      if (!rm.classList.contains('confirm')) { rm.classList.add('confirm'); rm.innerHTML = 'Wirklich?'; setTimeout(() => { if (rm.isConnected) { rm.classList.remove('confirm'); rm.innerHTML = icon('trash'); } }, 3000); return; }
+      const res = await api('plugin_uninstall', rm.dataset.plugRemove);
+      if (res.ok) { plug.data = { installed: res.installed, available: res.available }; toast('Plugin entfernt', 'trash'); }
+      renderNav(); renderPlugins();
+      return;
+    }
+    const pid = $('#plug-blocks')?.dataset.pid;
+    if (!pid) return;
+    const pa = t('[data-pa]');
+    if (pa) { let payload = null; try { payload = JSON.parse(pa.dataset.payload || 'null'); } catch { /* */ } pluginAction(pid, pa.dataset.pa, payload); return; }
+    const sw = t('[data-kind="toggle"]');
+    if (sw) { const on = !sw.classList.contains('on'); sw.classList.toggle('on', on); pluginAction(pid, sw.dataset.act, { key: sw.dataset.pset, value: on }); }
+  });
+  body.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-pset]');
+    const pid = $('#plug-blocks')?.dataset.pid;
+    if (!el || !pid || el.dataset.kind === 'toggle') return;
+    pluginAction(pid, el.dataset.act, { key: el.dataset.pset, value: el.type === 'number' ? Number(el.value) : el.value });
+  });
+  body.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-pair]');
+    const pid = $('#plug-blocks')?.dataset.pid;
+    if (!f || !pid) return;
+    e.preventDefault();
+    pluginAction(pid, f.dataset.pair, Object.fromEntries(new FormData(f).entries()));
+  });
+}
+
 function boot() {
   if (booted) return load();
   booted = true;
@@ -2029,6 +2225,9 @@ function boot() {
   api('deals_tags').then((t) => { shop.tags = t || []; }).catch(() => {});
   loadCollections().then(renderNav);
   loadWishlist().then(renderNav).catch(() => {});
+  bindPluginEvents();
+  loadPlugins().catch(() => {});
+  api('running_games').then((ids) => { plug.running = ids || []; renderNav(); }).catch(() => {});
   load();
   setTimeout(autoCheckUpdates, 4000);
   setInterval(autoCheckUpdates, 6 * 3600 * 1000);  // läuft Lumen lange (Autostart), trotzdem Updates finden
@@ -2036,6 +2235,11 @@ function boot() {
 }
 
 window.lumen = {
+  pluginEvent: (event, payload) => {
+    if (event === 'toast') toast(payload.text, payload.icon || 'plug');
+    else if (event === 'plugin' && state.view === 'plugin:' + payload.id) loadPluginUi(payload.id);
+    else if (event === 'games-running') { plug.running = payload.ids || []; renderNav(); }
+  },
   freeUpdated: (titles) => {
     toast(`Neu gratis: ${titles.slice(0, 2).join(', ')}${titles.length > 2 ? ' …' : ''}`, 'gift');
     shop.free = null; shop.freeRequested = false;
@@ -2091,6 +2295,7 @@ const Mock = (() => {
     playtime: [2710, 1830, 9420, 640, 120, 3300, 0, 15000, 45, 880, 0, 230, 5400, 0, 760, 0, 1200, 90][i], size: (i + 3) * 7.3e9, added: now - i * 86400,
   }));
   const g = (id) => games.find((x) => x.id === id);
+  window.mockGames = games;
   window.syncMockCols = () => games.forEach((x) => { x.collections = mockCols.filter((c) => c.games.includes(x.id)).map((c) => c.id); });
   const wait = (v) => new Promise((r) => setTimeout(() => r(v), 120));
   return {
@@ -2138,6 +2343,13 @@ const Mock = (() => {
     update_check: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true, notes: '• Neue Filter\n• Schnellere Cover' }),
     update_download: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true }),
     update_install: () => wait({ ok: true, version: '1.6.0' }),
+    plugins_overview: () => wait(mockPlug()),
+    plugin_install: (id) => { mockPlugState.installed = true; return wait({ ok: true, ...mockPlug() }, 900); },
+    plugin_uninstall: () => { mockPlugState.installed = false; return wait({ ok: true, ...mockPlug() }); },
+    plugin_enable: (id, on) => { mockPlugState.enabled = on; return wait({ ok: true, ...mockPlug() }); },
+    plugin_ui: () => wait({ ok: true, blocks: mockFanUi() }),
+    plugin_action: (id, name, p) => { if (name === 'set') mockPlugState.s[p.key] = p.value; if (name === 'add_game') mockPlugState.s.per[p.game] = p.cfg; if (name === 'remove_game') delete mockPlugState.s.per[p]; return wait({ ok: true, toast: name === 'apply' ? 'Profil aktiv' : undefined }); },
+    running_games: () => wait(['steam:1']),
     deals_sources: () => wait(mockSrc),
     deals_set_source: (k, on) => { mockSrc.find((x) => x.key === k).on = on; return wait({ sources: mockSrc.map((x) => ({ ...x })), enabled: Object.fromEntries(mockSrc.map((x) => [x.key, x.on])) }); },
     deals_tags: () => wait([['action','Action'],['adventure','Abenteuer'],['rpg','Rollenspiel'],['strategy','Strategie'],['shooter','Shooter'],['simulation','Simulation'],['openworld','Open World'],['survival','Survival'],['horror','Horror'],['racing','Rennspiel'],['sports','Sport'],['puzzle','Puzzle'],['indie','Indie'],['casual','Casual'],['coop','Koop'],['multiplayer','Multiplayer'],['opensource','Open Source']].map(([key,label]) => ({ key, label }))),
@@ -2173,6 +2385,32 @@ var mockDeals = [
   ['Phasmophobia', 9.79, 13.99, 'Steam', ['horror', 'coop', 'multiplayer']], ['Stardew Valley', 9.99, 13.99, 'Steam', ['simulation', 'indie', 'coop']],
   ['Warframe', 0, 0, 'Steam', ['action', 'shooter', 'coop']], ['Forza Horizon 5', 29.99, 59.99, 'Steam', ['racing', 'openworld']],
 ].map(([title, price, regular, shop, tags], i) => ({ key: 'd' + i, appid: String(1000 + i), rating: { pct: [94, 96, 98, 97, 92, 91, 86, 79, 95, 98, 85, 88][i], count: 10000 + i * 777, desc: 'Sehr positiv', source: 'Steam' }, title, images: [], tags, shops: [shop, 'GOG', 'Fanatical'].slice(0, 1 + (i % 3)), best: { shop, price, regular, cut: regular ? Math.round((1 - price / regular) * 100) : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));
+var mockPlugState = { installed: false, enabled: true, s: { auto: true, normal: 'C:\\FanControl\\Configurations\\Leise.json', game: 'C:\\FanControl\\Configurations\\Spielen.json', delay: 30, alert: 85, per: {} } };
+var mockPlugMeta = { id: 'fancontrol', name: 'Lüftersteuerung', version: '1.0.0', icon: 'fan', color: '#5ad1ff', tags: ['Hardware', 'Automatik'], summary: 'Leise im Alltag, kühl beim Zocken – schaltet Fan-Control-Profile automatisch, wenn ein Spiel läuft.', description: 'Arbeitet mit dem kostenlosen Fan Control zusammen: Lumen erkennt laufende Spiele und wechselt automatisch auf dein Spiel-Profil (auch pro Spiel), danach zurück auf leise.' };
+function mockPlug() {
+  const m = { ...mockPlugMeta };
+  return mockPlugState.installed ? { installed: [{ ...m, installed: true, enabled: mockPlugState.enabled, loaded: mockPlugState.enabled }], available: [] } : { installed: [], available: [{ ...m, installed: false }] };
+}
+function mockFanUi() {
+  const S = mockPlugState.s, opts = [{ value: '', label: '– nicht umschalten –' }, { value: 'C:\\FanControl\\Configurations\\Leise.json', label: 'Leise' }, { value: 'C:\\FanControl\\Configurations\\Spielen.json', label: 'Spielen' }, { value: 'C:\\FanControl\\Configurations\\Vollgas.json', label: 'Vollgas' }];
+  return [
+    { type: 'status', items: [{ label: 'Fan Control', value: 'läuft', tone: 'ok', icon: 'fan' }, { label: 'Aktives Profil', value: 'Spielen', sub: 'für Cyberpunk 2077', icon: 'layers' },
+      { label: 'Gerade im Spiel', value: 'Cyberpunk 2077', tone: 'ok', icon: 'gamepad' }, { label: 'Grafikkarte', value: '71 °C', sub: 'Lüfter 54 % · Last 97 %', tone: 'ok', icon: 'thermo', meter: 68 }] },
+    { type: 'heading', text: 'Automatisch umschalten' },
+    { type: 'toggle', key: 'auto', label: 'Beim Spielen Profil wechseln', value: S.auto, hint: 'Lumen erkennt laufende Spiele aus deiner Bibliothek – egal ob über Lumen oder direkt gestartet.' },
+    { type: 'select', key: 'normal', label: 'Profil normal', value: S.normal, options: opts },
+    { type: 'select', key: 'game', label: 'Profil beim Spielen', value: S.game, options: opts },
+    { type: 'number', key: 'delay', label: 'Zurückschalten nach', value: S.delay, min: 0, max: 600, step: 10, unit: 'Sek.', hint: 'Hält die Lüfter nach dem Spiel noch kurz oben, bis alles abgekühlt ist.' },
+    { type: 'buttons', items: [{ label: 'Normal jetzt', action: 'apply', payload: 'normal', icon: 'moon' }, { label: 'Spielen jetzt', action: 'apply', payload: 'game', icon: 'bolt', primary: true }, { label: 'Fan Control öffnen', action: 'open_fc', icon: 'external' }, { label: 'Profil-Ordner', action: 'open_dir', icon: 'folder' }] },
+    { type: 'heading', text: 'Eigenes Profil pro Spiel', sub: 'z. B. Vollgas für Cyberpunk, leise für Stardew Valley' },
+    ...(Object.keys(S.per).length ? [{ type: 'list', items: Object.entries(S.per).map(([g, c]) => ({ title: (mockGames.find((x) => x.id === g) || {}).name || g, sub: c.split('\\').pop().replace('.json', ''), action: 'remove_game', payload: g, actionLabel: 'Entfernen' })) }] : []),
+    { type: 'pair', action: 'add_game', label: 'Hinzufügen', fields: [{ key: 'game', placeholder: 'Spiel wählen …', options: mockGames.slice(0, 8).map((g) => ({ value: g.id, label: g.name })) }, { key: 'cfg', placeholder: 'Profil …', options: opts.slice(1) }] },
+    { type: 'heading', text: 'Extras' },
+    { type: 'number', key: 'alert', label: 'Warnen, wenn die Grafikkarte heißer wird als', value: S.alert, min: 0, max: 100, unit: '°C', hint: '0 = aus. Windows-Benachrichtigung einmal pro Spiel.' },
+    { type: 'toggle', key: 'sensor', label: 'Sensor-Datei für Fan Control schreiben', value: !!S.sensor, hint: 'Ohne Profilwechsel: In Fan Control unter „+ → File“ diese Datei als Sensor wählen.' },
+    { type: 'toggle', key: 'lhm', label: 'Temperaturen aus LibreHardwareMonitor', value: !!S.lhm, hint: 'Zeigt CPU-Temperatur und alle Lüfter.' },
+  ];
+}
 var mockSrc = [['steam', 'Steam', 'shops', 'Preise, Angebote, Bewertungen'], ['gog', 'GOG', 'shops', 'DRM-freie Spiele, Angebote'], ['epic', 'Epic', 'shops', 'Gratis-Aktionen der Woche'],
   ['itad', 'IsThereAnyDeal', 'shops', 'Über 30 Shops, Bestpreis-Verlauf'], ['cheapshark', 'CheapShark', 'shops', 'Weitere Shops, Preise ≈ umgerechnet'], ['itch', 'itch.io', 'indie', 'Indie-Spiele, viele gratis'],
   ['freetogame', 'FreeToGame', 'indie', 'Free-to-Play-Spiele'], ['gamerpower', 'GamerPower', 'indie', 'Gratis-Aktionen aller Shops'], ['github', 'GitHub', 'opensource', 'Open-Source-Spiele']]

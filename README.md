@@ -26,6 +26,19 @@ Lumen nutzt WebView2 für die Oberfläche. Unter Windows 11 ist das schon instal
 ### Installer selbst bauen
 Nach dem ersten Start **`Installer_bauen.bat`** ausführen. Das baut Lumen als Programm und daraus `dist\Lumen-Setup.exe` (Inno Setup wird bei Bedarf automatisch installiert). Automatisch passiert das auch auf GitHub: jede neue Versionsnummer in `version.py` erzeugt eine neue Release mit Installer.
 
+## Plugins
+
+Unter **Erweiterungen → Plugins** lassen sich Zusatzfunktionen mit einem Klick installieren, an- und ausschalten oder wieder entfernen. Plugins kommen nur aus diesem Repository (Ordner [`plugins`](plugins)).
+
+**Lüftersteuerung** – leise im Alltag, kühl beim Zocken:
+1. Plugin installieren. Falls noch nicht vorhanden, installiert der Knopf **Jetzt installieren** das kostenlose [Fan Control](https://getfancontrol.com).
+2. In Fan Control zwei Konfigurationen speichern, z. B. **Leise** und **Spielen**.
+3. In Lumen „Profil normal“ und „Profil beim Spielen“ wählen – fertig. Sobald ein Spiel aus deiner Bibliothek läuft (egal wie gestartet), schaltet Lumen um und nach dem Spielen wieder zurück.
+
+Dazu: eigenes Profil pro Spiel, Temperatur/Lüfter/Last der Grafikkarte (NVIDIA), Hitze-Warnung und optional alle Sensoren aus LibreHardwareMonitor. Lumen steuert die Lüfter bewusst nicht selbst – dafür bräuchte es einen Kernel-Treiber mit Admin-Rechten; Fan Control macht das sicher und erprobt.
+
+Eigene Plugins schreiben: siehe [plugins/README.md](plugins/README.md).
+
 ## Fenster
 
 Lumen ist ein ganz normales Windows-Fenster mit dunkler Titelleiste – alle Windows-Funktionen gehen:

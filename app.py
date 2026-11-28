@@ -22,6 +22,7 @@ import webview
 import artwork
 import deals
 import perf
+import plugins
 import scanners
 import updater
 import winutil
@@ -140,6 +141,11 @@ class Api:
         self._remote_update = None
         self._deals = deals.Deals(lambda: self._state["settings"])
         self._deals.rating_lookup = lambda appid: (self._steaminfo.get(str(appid)) or {}).get("rating")
+        self._plugins = plugins.PluginManager(
+            DATA_DIR / "plugins", self._state.setdefault("plugins", {}), self._save,
+            lambda: list(self._games.values()), self._emit,
+            lambda t, b: self._state["settings"].get("notifications", True) and winutil.toast(t, b),
+            self._plugin_pick, self.open_url)
 
     # ------------------------------------------------------------------ intern
     def _save(self):
@@ -299,6 +305,54 @@ class Api:
                 self._window.evaluate_js("window.lumen && window.lumen.refresh()")
             except Exception:
                 pass
+
+    def _emit(self, event, payload):
+        if self._window:
+            try:
+                self._window.evaluate_js(
+                    f"window.lumen && window.lumen.pluginEvent && window.lumen.pluginEvent({json.dumps(event)}, {json.dumps(payload)})")
+            except Exception:
+                pass
+
+    def _plugin_pick(self, label, pattern, folder=None):
+        try:
+            result = self._window.create_file_dialog(_dialog("OPEN"), allow_multiple=False, directory=str(folder or ""),
+                                                     file_types=(f"{label} ({pattern})",))
+        except Exception:
+            return None
+        if not result:
+            return None
+        return str(result[0] if isinstance(result, (list, tuple)) else result)
+
+    # ------------------------------------------------------------------ Plugins
+    def plugins_overview(self, refresh=False):
+        if refresh:
+            self._plugins.catalog(refresh=True)
+        return self._plugins.overview()
+
+    def _plugin_call(self, fn, *args):
+        try:
+            return {"ok": True, "result": fn(*args), **self._plugins.overview()}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc) or type(exc).__name__}
+
+    def plugin_install(self, pid):
+        return self._plugin_call(self._plugins.install, str(pid))
+
+    def plugin_uninstall(self, pid):
+        return self._plugin_call(self._plugins.uninstall, str(pid))
+
+    def plugin_enable(self, pid, on):
+        return self._plugin_call(self._plugins.set_enabled, str(pid), bool(on))
+
+    def plugin_ui(self, pid):
+        return self._plugins.ui(str(pid))
+
+    def plugin_action(self, pid, name, payload=None):
+        return self._plugins.action(str(pid), name, payload)
+
+    def running_games(self):
+        return list(self._plugins.watcher.running)
 
     def _pick_file(self, file_types):
         result = self._window.create_file_dialog(_dialog("OPEN"), allow_multiple=False, file_types=file_types)
@@ -1170,7 +1224,8 @@ def _smoketest(out: str):
             importlib.import_module("webview.platforms.edgechromium")  # lädt .NET + WebView2
             res["webview2"] = True
         res["system"] = bool(perf.detect_hardware().get("cpu"))
-        res["ok"] = all(res.get(k) for k in ("ui", "icon", "changelog"))
+        res["plugins"] = (plugins.BUNDLED_DIR / "index.json").is_file() and (plugins.BUNDLED_DIR / "fancontrol" / "plugin.py").is_file()
+        res["ok"] = all(res.get(k) for k in ("ui", "icon", "changelog", "plugins"))
     except Exception:  # noqa: BLE001
         res["ok"] = False
         res["error"] = traceback.format_exc()
@@ -1228,6 +1283,10 @@ def main():
 
     def on_closing():
         try:
+            api._plugins.stop_all()
+        except Exception:
+            pass
+        try:
             api._save()
         except Exception:
             pass
@@ -1239,6 +1298,7 @@ def main():
     window.events.restored += on_restored
     window.events.closing += on_closing
     threading.Thread(target=api._wish_scheduler, daemon=True).start()
+    threading.Thread(target=api._plugins.load_all, daemon=True).start()
     start_args = {"http_server": True, "debug": os.environ.get("LUMEN_DEBUG") == "1"}
     try:
         import inspect
