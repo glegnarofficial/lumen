@@ -244,6 +244,50 @@ def scan_ubisoft():
     return games
 
 
+def galaxy_playtime():
+    """Spielzeit aus der GOG-Galaxy-Datenbank (falls Galaxy installiert ist).
+    Galaxy zählt auch Spiele anderer Stores mit, wenn sie dort verknüpft sind."""
+    import sqlite3
+    db = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "GOG.com" / "Galaxy" / "storage" / "galaxy-2.0.db"
+    result = {}
+    if not db.is_file():
+        return result
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            for key, minutes in con.execute("SELECT releaseKey, minutesInGame FROM GameTimes"):
+                result[key] = [int(minutes or 0), 0]
+            try:
+                for key, last in con.execute("SELECT gameReleaseKey, lastPlayedDate FROM LastPlayedDates"):
+                    if last:
+                        import datetime
+                        ts = int(datetime.datetime.fromisoformat(str(last).replace("Z", "")).timestamp())
+                        result.setdefault(key, [0, 0])[1] = ts
+            except sqlite3.Error:
+                pass
+        finally:
+            con.close()
+    except Exception:
+        return {}
+    return result
+
+
+def _apply_galaxy(games):
+    times = galaxy_playtime()
+    if not times:
+        return
+    for g in games:
+        key = {"gog": f"gog_{g['id'][4:]}", "epic": f"epic_{g['id'][5:]}", "steam": f"steam_{g['id'][6:]}",
+               "ubisoft": f"uplay_{g['id'][8:]}"}.get(g["source"])
+        t = times.get(key)
+        if not t:
+            continue
+        if t[0] > (g.get("playtime") or 0):
+            g["playtime"] = t[0]
+        if t[1] > (g.get("steam_last_played") or 0):
+            g["steam_last_played"] = t[1]
+
+
 SCANNERS = (scan_steam, scan_epic, scan_gog, scan_ubisoft)
 
 
@@ -254,4 +298,8 @@ def scan_all():
             games.extend(scanner())
         except Exception as exc:  # ein kaputter Store soll nicht alles stoppen
             print(f"[Lumen] {scanner.__name__} fehlgeschlagen: {exc}")
+    try:
+        _apply_galaxy(games)
+    except Exception:
+        pass
     return games

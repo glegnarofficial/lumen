@@ -611,3 +611,16 @@ h2 { font-size: 19px; font-weight: 650; letter-spacing: -.1px; }
 .wish-import-row .btn-primary { height: 38px; }
 #wish-import.spin [data-icon] { animation: blink 1s ease-in-out infinite; }
 .section-head .btn-ghost.sm + .btn-ghost.sm { margin-left: 0; }
+
+.nav-label-row { display: flex; align-items: center; justify-content: space-between; padding-right: 6px; }
+.mini-add { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.mini-add:hover { color: var(--text); background: rgba(255,255,255,.07); }
+.mini-add [data-icon] { width: 13px; height: 13px; }
+.nav-empty { padding: 2px 12px 4px; font-size: 11.5px; color: var(--dim); line-height: 1.45; }
+.menu .sub { margin-left: auto; color: var(--dim); }
+.col-tools { display: inline-flex; gap: 12px; margin-left: 6px; }
+.link-btn.danger { color: #ff8a8e; }
+.prompt-card { width: min(420px, 100%); padding: 26px; }
+.prompt-card h2 { font-size: 19px; margin-bottom: 14px; }
+.prompt-card input { width: 100%; height: 42px; padding: 0 13px; border-radius: 11px; background: var(--raise); border: 1px solid var(--line-2); color: var(--text); font: inherit; font-size: 14px; outline: none; user-select: text; }
+.prompt-card input:focus { border-color: rgba(139,123,255,.6); box-shadow: 0 0 0 4px rgba(139,123,255,.12); }

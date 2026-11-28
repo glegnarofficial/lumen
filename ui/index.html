@@ -163,6 +163,10 @@
         <div class="section-head">
           <h2 id="grid-title">Alle Spiele</h2>
           <span class="count" id="grid-count"></span>
+          <span class="col-tools" id="col-tools" hidden>
+            <button class="link-btn" id="col-rename">Umbenennen</button>
+            <button class="link-btn danger" id="col-delete">Löschen</button>
+          </span>
           <div class="spacer"></div>
           <label class="size-ctl" title="Covergröße"><span data-icon="grid"></span><input type="range" id="card-size" min="130" max="240" step="10" value="158"></label>
           <label class="select"><span>Sortieren</span>
@@ -334,6 +338,17 @@
         <kbd>🎮 A / B</kbd><span>Öffnen / Zurück · LB/RB: Ansicht wechseln · Y: Favorit</span>
       </div>
     </div>
+  </div>
+
+  <div class="modal" id="prompt-modal" hidden>
+    <form class="modal-card prompt-card" id="prompt-form">
+      <h2 id="prompt-title">Neue Sammlung</h2>
+      <input id="prompt-input" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+      <div class="settings-actions">
+        <button type="button" class="btn-ghost" data-close>Abbrechen</button>
+        <button type="submit" class="btn-primary" id="prompt-ok">Anlegen</button>
+      </div>
+    </form>
   </div>
 
   <div class="menu" id="menu" hidden></div>

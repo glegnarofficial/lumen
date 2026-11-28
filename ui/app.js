@@ -10,6 +10,8 @@ const SOURCES = {
 };
 
 const ICONS = {
+  folder2: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   dice: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.8" cy="8.8" r="1.1" fill="currentColor"/><circle cx="15.2" cy="15.2" r="1.1" fill="currentColor"/><circle cx="15.2" cy="8.8" r="1.1" fill="currentColor"/><circle cx="8.8" cy="15.2" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/></svg>',
   keyboard: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>',
@@ -120,6 +122,7 @@ const api = (name, ...args) => (backend ? backend[name](...args) : Mock[name](..
 const state = { games: [], view: 'home', query: '', sort: loadPref('libSort', 'name'), detail: null,
   shop: { mode: 'top', query: '', data: null, loading: false, error: null, loaded: false }, settings: null };
 const wish = { keys: new Set(), items: [], loaded: false, checking: false };
+let collections = [];
 const findGame = (id) => state.games.find((g) => g.id === id);
 const replaceGame = (g) => {
   if (!g) return;
@@ -177,6 +180,7 @@ function visibleGames() {
   if (state.view === 'favorites') list = list.filter((g) => g.favorite);
   if (state.view === 'recent') list = list.filter((g) => g.lastPlayed);
   if (state.view === 'backlog') list = list.filter((g) => !g.lastPlayed && !g.playtime);
+  if (state.view.startsWith('col:')) list = list.filter((g) => (g.collections || []).includes(state.view.slice(4)));
   if (SOURCES[state.view]) list = list.filter((g) => g.source === state.view);
   const q = norm(state.query);
   if (q) list = list.filter((g) => norm(g.name).includes(q) || norm(SOURCES[g.source]?.label).startsWith(q));
@@ -214,6 +218,9 @@ function renderNav() {
       ${stores.map(([id, s, n]) => item(id, s.label, `<span class="dot" style="--c:${s.color}"></span>`, n)).join('')}
     </div>`;
   }
+  html += `<div class="nav-group"><div class="nav-label nav-label-row">Sammlungen<button class="mini-add" data-new-col title="Neue Sammlung">${icon('plus')}</button></div>
+    ${collections.map((c) => item('col:' + c.id, c.name, icon('folder'), c.count)).join('') || '<div class="nav-empty">Rechtsklick auf ein Spiel → „Zu Sammlung“</div>'}
+  </div>`;
   const hits = wish.items.filter((w) => w.hit).length;
   html += `<div class="nav-group"><div class="nav-label">Shop</div>${item('shop', 'Preisvergleich', icon('tag'), '')}${item('wishlist', 'Wunschliste', icon('heart'), hits ? `<span class="hit-badge">${hits}</span>` : (wish.keys.size || ''))}</div>`;
   const hidden = state.games.filter((g) => g.hidden).length;
@@ -278,7 +285,10 @@ function render() {
   if (section === 'wishlist') { renderWishlist(); return; }
   const list = visibleGames();
 
-  $('#grid-title').textContent = state.query ? `Ergebnisse für „${state.query}“` : (VIEW_TITLES[state.view] || SOURCES[state.view]?.label || '');
+  const col = state.view.startsWith('col:') ? collections.find((c) => 'col:' + c.id === state.view) : null;
+  if (state.view.startsWith('col:') && !col) { state.view = 'all'; return render(); }
+  $('#grid-title').textContent = state.query ? `Ergebnisse für „${state.query}“` : col ? col.name : (VIEW_TITLES[state.view] || SOURCES[state.view]?.label || '');
+  $('#col-tools').hidden = !col || !!state.query;
   const total = list.reduce((a, g) => a + (g.playtime || 0), 0);
   $('#grid-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}${total >= 60 ? ` · ${fmtHours(total)} gespielt` : ''}` : '';
   $('#lib-sort').closest('.select').hidden = state.view === 'recent';
@@ -300,6 +310,7 @@ function render() {
       empty.appendChild(btn);
     }
     else if (!state.games.length) { $('#empty-title').textContent = 'Noch keine Spiele gefunden'; $('#empty-text').textContent = 'Lumen sucht automatisch nach Steam-, Epic-, GOG- und Ubisoft-Spielen. Über „Spiel hinzufügen“ kannst du jede beliebige .exe ergänzen.'; }
+    else if (col) { $('#empty-title').textContent = 'Die Sammlung ist noch leer'; $('#empty-text').textContent = 'Rechtsklick auf ein Spiel → „Zu Sammlung“ – oder im ⋯-Menü der Detailansicht.'; }
     else if (state.view === 'favorites') { $('#empty-title').textContent = 'Noch keine Favoriten'; $('#empty-text').textContent = 'Öffne ein Spiel und tippe auf den Stern, damit es hier landet.'; }
     else { $('#empty-title').textContent = 'Hier ist noch nichts'; $('#empty-text').textContent = 'Starte ein Spiel, dann taucht es hier auf.'; }
   }
@@ -510,6 +521,7 @@ function openMenu(g, x, y) {
     ['play', 'Spielen', () => launch(g.id)],
     [g.favorite ? 'star' : 'star', g.favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten', () => toggleFavorite(g.id)],
     '-',
+    ['folder2', 'Zu Sammlung …', () => openCollectionMenu(g, x, y), null, true],
     ['tag', 'Preise vergleichen', () => goShop(g.name)],
     ['image', 'Cover ändern …', () => changeCover(g.id)],
     ...(g.custom ? [['undo', 'Original-Cover', () => resetCover(g.id)]] : [['refresh', 'Cover neu suchen', () => refindArt(g.id)]]),
@@ -522,11 +534,11 @@ function openMenu(g, x, y) {
   m.innerHTML = '';
   for (const it of items) {
     if (it === '-') { m.insertAdjacentHTML('beforeend', '<hr>'); continue; }
-    const [ic, label, fn, cls] = it;
+    const [ic, label, fn, cls, keepOpen] = it;
     const b = document.createElement('button');
     if (cls) b.className = cls;
-    b.innerHTML = `${icon(ic)}<span>${esc(label)}</span>`;
-    b.onclick = () => { closeMenu(); fn(); };
+    b.innerHTML = `${icon(ic)}<span>${esc(label)}</span>${keepOpen ? '<span class="sub">›</span>' : ''}`;
+    b.onclick = () => { if (!keepOpen) closeMenu(); fn(); };
     m.appendChild(b);
   }
   m.hidden = false;
@@ -548,6 +560,7 @@ function toast(text, ic = 'play', error = false) {
 /* ======================================================================= Events */
 function bindEvents() {
   $('#nav').addEventListener('click', (e) => {
+    if (e.target.closest('[data-new-col]')) { e.stopPropagation(); newCollection(); return; }
     const b = e.target.closest('[data-view]');
     if (!b) return;
     goView(b.dataset.view);
@@ -578,6 +591,18 @@ function bindEvents() {
   document.querySelectorAll('[data-goto]').forEach((b) => (b.onclick = () => goView(b.dataset.goto)));
   $('#home-top-row').addEventListener('click', onCardClick);
   $('#home-random').onclick = randomGame;
+  $('#col-rename').onclick = async () => {
+    const id = state.view.slice(4); const c = collections.find((x) => x.id === id);
+    const name = await askName('Sammlung umbenennen', c?.name, 'Speichern');
+    if (!name) return;
+    collections = await api('collection_rename', id, name); animateNext = false; render();
+  };
+  $('#col-delete').onclick = async () => {
+    const id = state.view.slice(4); const c = collections.find((x) => x.id === id);
+    collections = await api('collection_delete', id);
+    toast(`Sammlung „${c?.name}“ gelöscht – die Spiele bleiben in der Bibliothek`, 'trash');
+    state.view = 'all'; await refreshLibraryData();
+  };
   $('#home').addEventListener('click', (e) => {
     const h = e.target.closest('[data-wish]');
     if (h) { e.stopPropagation(); toggleWish(h.dataset.wish, h); return; }
@@ -1425,6 +1450,70 @@ function bindUpdateEvents() {
   };
 }
 
+/* ======================================================================= Sammlungen */
+async function loadCollections() {
+  collections = await api('collections').catch(() => []) || [];
+}
+
+function askName(title, value, okLabel) {
+  return new Promise((resolve) => {
+    const m = $('#prompt-modal');
+    $('#prompt-title').textContent = title;
+    $('#prompt-ok').textContent = okLabel || 'OK';
+    const inp = $('#prompt-input');
+    inp.value = value || '';
+    m.hidden = false;
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    const done = (v) => { $('#prompt-form').onsubmit = null; m.onmousedown = null; closeModal(m); resolve(v); };
+    $('#prompt-form').onsubmit = (e) => { e.preventDefault(); done(inp.value.trim() || null); };
+    m.onmousedown = (e) => { if (e.target === m || e.target.closest('[data-close]')) done(null); };
+  });
+}
+
+async function newCollection(gid) {
+  const name = await askName('Neue Sammlung', '', 'Anlegen');
+  if (!name) return;
+  const r = await api('collection_create', name, gid || null);
+  if (!r.ok) { toast(r.error, 'alert', true); return; }
+  collections = r.collections;
+  await refreshLibraryData();
+  toast(gid ? `Zu „${name}“ hinzugefügt` : `Sammlung „${name}“ angelegt`, 'folder2');
+}
+
+async function refreshLibraryData() {
+  const res = await api('get_library');
+  state.games = res.games || [];
+  animateNext = false; render();
+  if (state.detail) { const g = findGame(state.detail); if (g) updateDetailMeta(g); }
+}
+
+function openCollectionMenu(g, x, y) {
+  const m = $('#menu');
+  m.innerHTML = '';
+  for (const c of collections) {
+    const on = (findGame(g.id)?.collections || []).includes(c.id);
+    const b = document.createElement('button');
+    b.innerHTML = `${icon(on ? 'check' : 'folder')}<span>${esc(c.name)}</span>`;
+    b.onclick = async () => {
+      closeMenu();
+      const r = await api('collection_toggle', c.id, g.id);
+      collections = r.collections || collections;
+      await refreshLibraryData();
+      toast(r.on ? `Zu „${c.name}“ hinzugefügt` : `Aus „${c.name}“ entfernt`, 'folder2');
+    };
+    m.appendChild(b);
+  }
+  if (collections.length) m.insertAdjacentHTML('beforeend', '<hr>');
+  const nb = document.createElement('button');
+  nb.innerHTML = `${icon('plus')}<span>Neue Sammlung …</span>`;
+  nb.onclick = () => { closeMenu(); newCollection(g.id); };
+  m.appendChild(nb);
+  m.hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 10) + 'px';
+  m.style.top = Math.min(y, innerHeight - r.height - 10) + 'px';
+}
+
 /* ======================================================================= Zufallsspiel */
 function randomGame() {
   const pool = state.games.filter((g) => !g.hidden);
@@ -1522,6 +1611,7 @@ function boot() {
   hydrateIcons();
   bindEvents();
   api('deals_tags').then((t) => { shop.tags = t || []; }).catch(() => {});
+  loadCollections().then(renderNav);
   loadWishlist().then(renderNav).catch(() => {});
   load();
   setTimeout(autoCheckUpdates, 4000);
@@ -1577,9 +1667,10 @@ const Mock = (() => {
     playtime: [2710, 1830, 9420, 640, 120, 3300, 0, 15000, 45, 880, 0, 230, 5400, 0, 760, 0, 1200, 90][i], size: (i + 3) * 7.3e9, added: now - i * 86400,
   }));
   const g = (id) => games.find((x) => x.id === id);
+  window.syncMockCols = () => games.forEach((x) => { x.collections = mockCols.filter((c) => c.games.includes(x.id)).map((c) => c.id); });
   const wait = (v) => new Promise((r) => setTimeout(() => r(v), 120));
   return {
-    get_library: () => wait({ games: games.map((x) => ({ ...x })) }),
+    get_library: () => { syncMockCols(); return wait({ games: games.map((x) => ({ ...x })) }); },
     rescan: () => wait({ games: games.map((x) => ({ ...x })) }),
     launch: (id) => { const x = g(id); x.lastPlayed = Date.now() / 1000; x.playCount++; return wait({ ok: true, lastPlayed: x.lastPlayed, playCount: x.playCount }); },
     toggle_favorite: (id) => { const x = g(id); x.favorite = !x.favorite; return wait(x.favorite); },
@@ -1607,6 +1698,11 @@ const Mock = (() => {
     },
     wishlist_set_target: (key, t) => { const w = mockWish.find((x) => x.key === key); w.target = t === null ? null : +t; w.hit = w.target !== null && w.best.price <= w.target; return wait({ ...w }); },
     wishlist_refresh: () => wait({ ok: true }),
+    collections: () => wait(mockCols.map((c) => ({ id: c.id, name: c.name, count: c.games.length }))),
+    collection_create: (name, gid) => { mockCols.push({ id: 'c' + mockCols.length, name, games: gid ? [gid] : [] }); syncMockCols(); return wait({ ok: true, collections: mockCols.map((c) => ({ id: c.id, name: c.name, count: c.games.length })) }); },
+    collection_toggle: (cid, gid) => { const c = mockCols.find((x) => x.id === cid); const on = !c.games.includes(gid); c.games = on ? [...c.games, gid] : c.games.filter((x) => x !== gid); syncMockCols(); return wait({ ok: true, on, collections: mockCols.map((x) => ({ id: x.id, name: x.name, count: x.games.length })) }); },
+    collection_rename: (cid, name) => { mockCols.find((x) => x.id === cid).name = name; return wait(mockCols.map((c) => ({ id: c.id, name: c.name, count: c.games.length }))); },
+    collection_delete: (cid) => { mockCols = mockCols.filter((x) => x.id !== cid); syncMockCols(); return wait(mockCols.map((c) => ({ id: c.id, name: c.name, count: c.games.length }))); },
     wishlist_import_steam: (id) => wait(id ? { ok: true, added: 2, total: 5 } : { ok: false, needId: true, error: 'Die Wunschliste ist leer oder privat. Stell sie in Steam unter Profil → Privatsphäre → Spieldetails auf „Öffentlich“.' }),
     update_info: () => wait({ version: '1.5.0', repo: '', frozen: false }),
     update_set_repo: () => wait(true),
@@ -1648,6 +1744,7 @@ var mockDeals = [
 ].map(([title, price, regular, shop, tags], i) => ({ key: 'd' + i, appid: String(1000 + i), rating: { pct: [94, 96, 98, 97, 92, 91, 86, 79, 95, 98, 85, 88][i], count: 10000 + i * 777, desc: 'Sehr positiv', source: 'Steam' }, title, images: [], tags, shops: [shop, 'GOG', 'Fanatical'].slice(0, 1 + (i % 3)), best: { shop, price, regular, cut: regular ? Math.round((1 - price / regular) * 100) : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));
 var mockOss = [['0 A.D.', 3200, 'C++', ['strategy']], ['Veloren', 6100, 'Rust', ['rpg', 'openworld', 'multiplayer']], ['SuperTuxKart', 5000, 'C++', ['racing']], ['Mindustry', 23000, 'Java', ['strategy', 'indie']]]
   .map(([title, stars, language, tags], i) => ({ key: 'o' + i, title, images: [], tags: [...tags, 'opensource'], kinds: ['opensource'], meta: { stars, language, license: 'GPL-3.0' }, shops: ['GitHub'], best: { shop: 'GitHub', price: 0, regular: null, cut: 0, url: 'https://github.com', currency: 'EUR' } }));
+var mockCols = [{ id: 'c0', name: 'Mit Freunden', games: ['steam:7', 'epic:8', 'epic:11'] }];
 var mockSystem = { profile: { gpu: 'NVIDIA GeForce RTX 3070', cpu: 'AMD Ryzen 5 5600X 6-Core Processor', ram_gb: 16, gpu_score: 130, cpu_score: 155 }, override: {}, gpus: [] };
 var mockPerf = { level: 'good', title: 'Läuft flüssig', text: 'Empfohlene Anforderungen erfüllt – hohe Details, ~60 FPS in 1080p', storage: '70 GB SSD', parts: [
   { key: 'gpu', label: 'Grafikkarte', mine: 130, min: 40, rec: 90, level: 'good', min_text: 'GTX 970 / RX 470', rec_text: 'RTX 2060 Super / RX 5700 XT' },

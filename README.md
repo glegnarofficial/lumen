@@ -34,6 +34,16 @@ Begrüßung, Gesamtspielzeit, **Weiterspielen**, reduzierte Spiele deiner Wunsch
 
 Für Steam-Spiele liest Lumen die **echte Spielzeit** und „zuletzt gespielt“ direkt aus Steam. In der Bibliothek kannst du nach Name, zuletzt gespielt, **Spielzeit**, **Größe** oder neu hinzugefügt sortieren und die **Covergröße** mit dem Regler anpassen.
 
+## Sammlungen
+
+Eigene Gruppen wie „Mit Freunden“ oder „Story-Spiele“: Rechtsklick auf ein Spiel → **Zu Sammlung …** (oder das **+** neben „Sammlungen“ in der Seitenleiste). Ein Spiel kann in mehreren Sammlungen sein; umbenennen und löschen direkt in der Sammlung.
+
+## Spielzeit
+
+- **Steam:** echte Spielzeit aus Steam
+- **GOG Galaxy:** Spielzeit aus der Galaxy-Datenbank (auch für dort verknüpfte Epic-/Ubisoft-Spiele)
+- **Eigene Spiele (.exe):** Lumen misst die Zeit selbst, wenn du sie über Lumen startest
+
 ## Steuerung
 
 | Taste | Aktion |

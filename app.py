@@ -105,6 +105,7 @@ def _load_state() -> dict:
     state.setdefault("manual", [])
     state.setdefault("art", {})
     state.setdefault("wishlist", {})
+    state.setdefault("collections", [])
     state.setdefault("settings", {"itad_key": "", "country": "DE", "cheapshark": True})
     state["settings"].setdefault("sgdb_key", "")
     if not state["settings"].get("update_repo"):
@@ -210,7 +211,8 @@ class Api:
             "favorite": bool(user.get("favorite")),
             "hidden": bool(user.get("hidden")),
             "lastPlayed": max(user.get("last_played") or 0, g.get("steam_last_played") or 0) or None,
-            "playtime": g.get("playtime") or 0,
+            "playtime": max(g.get("playtime") or 0, user.get("lumen_playtime") or 0),
+            "collections": [c["id"] for c in self._state["collections"] if g["id"] in c["games"]],
             "size": g.get("size"),
             "added": self._state.get("first_seen", {}).get(g["id"]),
             "playCount": user.get("play_count", 0),
@@ -320,10 +322,11 @@ class Api:
                     cwd = str(Path(exe).parent)
                 args = launch.get("args") or ""
                 if os.name == "nt":
-                    subprocess.Popen(f'"{exe}" {args}'.strip(), cwd=cwd,
-                                     creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+                    proc = subprocess.Popen(f'"{exe}" {args}'.strip(), cwd=cwd,
+                                            creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
                 else:
-                    subprocess.Popen([exe, *args.split()], cwd=cwd)
+                    proc = subprocess.Popen([exe, *args.split()], cwd=cwd)
+                threading.Thread(target=self._track_session, args=(gid, proc), daemon=True).start()
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
         if self._state["settings"].get("minimize_on_launch") and self._window:
@@ -333,6 +336,20 @@ class Api:
         user["play_count"] = user.get("play_count", 0) + 1
         self._save()
         return {"ok": True, "lastPlayed": user["last_played"], "playCount": user["play_count"]}
+
+    def _track_session(self, gid, proc):
+        """Misst, wie lange ein über Lumen per .exe gestartetes Spiel läuft (Launcher-Starter zählen nur kurz)."""
+        start = time.time()
+        try:
+            proc.wait()
+        except Exception:
+            return
+        minutes = int((time.time() - start) / 60)
+        if minutes >= 1:
+            user = self._user(gid)
+            user["lumen_playtime"] = user.get("lumen_playtime", 0) + minutes
+            self._save()
+            self._notify()
 
     def toggle_favorite(self, gid):
         user = self._user(gid)
@@ -494,6 +511,51 @@ class Api:
         self._deals.clear_cache()
         self._save()
         return {"ok": True, **self.get_settings()}
+
+    # ------------------------------------------------------------------ Sammlungen
+    def collections(self):
+        known = self._games or None
+        return [{"id": c["id"], "name": c["name"],
+                 "count": len([g for g in c["games"] if known is None or g in known])}
+                for c in self._state["collections"]]
+
+    def _collection(self, cid):
+        return next((c for c in self._state["collections"] if c["id"] == cid), None)
+
+    def collection_create(self, name, gid=None):
+        name = (name or "").strip()[:40]
+        if not name:
+            return {"ok": False, "error": "Bitte einen Namen eingeben."}
+        c = {"id": uuid.uuid4().hex[:8], "name": name, "games": [gid] if gid else []}
+        self._state["collections"].append(c)
+        self._save()
+        return {"ok": True, "id": c["id"], "collections": self.collections()}
+
+    def collection_toggle(self, cid, gid):
+        c = self._collection(cid)
+        if not c:
+            return {"ok": False}
+        if gid in c["games"]:
+            c["games"].remove(gid)
+            on = False
+        else:
+            c["games"].append(gid)
+            on = True
+        self._save()
+        return {"ok": True, "on": on, "collections": self.collections()}
+
+    def collection_rename(self, cid, name):
+        c = self._collection(cid)
+        name = (name or "").strip()[:40]
+        if c and name:
+            c["name"] = name
+            self._save()
+        return self.collections()
+
+    def collection_delete(self, cid):
+        self._state["collections"] = [c for c in self._state["collections"] if c["id"] != cid]
+        self._save()
+        return self.collections()
 
     # ------------------------------------------------------------------ Leistung & Bewertungen
     def _detect_hw(self):
