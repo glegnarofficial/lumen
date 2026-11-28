@@ -144,9 +144,21 @@ class Api:
     def _save(self):
         with self._lock:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
+            for _ in range(5):  # andere Threads können gleichzeitig ändern -> kurz erneut versuchen
+                try:
+                    text = json.dumps(self._state, ensure_ascii=False, indent=1)
+                    break
+                except RuntimeError:
+                    time.sleep(0.02)
+            else:
+                return
             tmp = STATE_FILE.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self._state, ensure_ascii=False, indent=1), "utf-8")
-            tmp.replace(STATE_FILE)
+            tmp.write_text(text, "utf-8")
+            try:
+                tmp.replace(STATE_FILE)
+            except PermissionError:  # z. B. Virenscanner hält die Datei kurz fest
+                time.sleep(0.2)
+                tmp.replace(STATE_FILE)
 
     def _user(self, gid: str) -> dict:
         return self._state["user"].setdefault(gid, {})
@@ -327,7 +339,8 @@ class Api:
                                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
                 else:
                     proc = subprocess.Popen([exe, *args.split()], cwd=cwd)
-                threading.Thread(target=self._track_session, args=(gid, proc), daemon=True).start()
+                if g["source"] in ("manual", "gog", "ea", "rockstar"):  # Launcher-Starter beenden sich sofort
+                    threading.Thread(target=self._track_session, args=(gid, proc), daemon=True).start()
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
         if self._state["settings"].get("minimize_on_launch") and self._window:
@@ -604,7 +617,9 @@ class Api:
     def _save_steaminfo(self):
         try:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
-            STEAMINFO_FILE.write_text(json.dumps(self._steaminfo, ensure_ascii=False), "utf-8")
+            with self._info_lock:
+                text = json.dumps(self._steaminfo, ensure_ascii=False)
+            STEAMINFO_FILE.write_text(text, "utf-8")
         except Exception:
             pass
 

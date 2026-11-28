@@ -106,7 +106,14 @@ function hideAnimated(el, done) {
   if (el.hidden) return;
   if (reduceMotion) { el.hidden = true; done && done(); return; }
   el.classList.add('closing');
-  setTimeout(() => { el.hidden = true; el.classList.remove('closing'); done && done(); }, 190);
+  clearTimeout(el._hideTimer);
+  el._hideTimer = setTimeout(() => { el.hidden = true; el.classList.remove('closing'); done && done(); }, 190);
+}
+
+function showEl(el) {
+  clearTimeout(el._hideTimer);  // falls es gerade noch ausblendet
+  el.classList.remove('closing');
+  el.hidden = false;
 }
 
 function pop(el) {
@@ -411,7 +418,8 @@ function openDetail(g) {
       if (r.perf) perfCache[g.appid] = { level: r.perf.level, title: r.perf.title };
     }).catch(() => { extra.innerHTML = ''; });
   }
-  d.hidden = false;
+  showEl(d);
+  d.scrollTop = 0;
   $('#d-play').focus({ preventScroll: true });
 }
 
@@ -707,7 +715,7 @@ function bindEvents() {
       return;
     }
     if (typing || e.target.matches('select')) return;
-    if (e.key === '?') { $('#keys-modal').hidden = false; return; }
+    if (e.key === '?') { showEl($('#keys-modal')); return; }
     const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
     if (arrow && !e.altKey && !e.ctrlKey) { e.preventDefault(); moveFocus(arrow); return; }
     if (state.view === 'shop' && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && /\S/.test(e.key)) { $('#shop-q').focus(); return; }
@@ -752,7 +760,10 @@ function observePerf(container) {
       pumpPerf();
     }, { rootMargin: '200px' });
   }
-  container.querySelectorAll('[data-app]').forEach((el) => { if (!perfCache[el.dataset.app]) perfObserver.observe(el); });
+  // alte (entfernte) Karten nicht weiter beobachten -> kein Speicherleck bei langen Sitzungen
+  perfObserver.disconnect();
+  document.querySelectorAll('#content [data-app]').forEach((el) => { if (!perfCache[el.dataset.app]) perfObserver.observe(el); });
+  void container;
 }
 
 async function pumpPerf() {
@@ -1067,7 +1078,7 @@ async function openDeal(key) {
   $('#dm-perf').innerHTML = preview.appid ? '<div class="perf-panel loading"><div class="spinner"></div>Prüfe, wie das Spiel auf deinem PC läuft …</div>' : '';
   setWishBtn(key);
   $('#dm-offers').innerHTML = '<div class="loading-row"><div class="spinner"></div>Vergleiche Preise in allen Shops …</div>';
-  m.hidden = false;
+  showEl(m);
   m.dataset.key = key;
 
   const res = await api('deals_game', key).catch((err) => ({ ok: false, error: String(err) }));
@@ -1199,7 +1210,7 @@ async function openSettings() {
   const o = state.system?.override || {};
   $('#sys-gpu').value = o.gpu || ''; $('#sys-cpu').value = o.cpu || ''; $('#sys-ram').value = o.ram_gb || '';
   $('#set-error').hidden = true;
-  $('#settings-modal').hidden = false;
+  showEl($('#settings-modal'));
 }
 
 async function saveSettings() {
@@ -1419,7 +1430,7 @@ async function openUpdates() {
   $('#upd-repo').value = upd.info.repo || '';
   if (upd.remote?.newer) showRemote(upd.remote); else updStatus('');
   if (upd.info.frozen) updStatus('Du nutzt die EXE-Version. Zum Aktualisieren die neue ZIP entpacken und <b>Als_EXE_bauen.bat</b> erneut ausführen.', 'bad');
-  $('#update-modal').hidden = false;
+  showEl($('#update-modal'));
 }
 
 function showReady(r) {
@@ -1467,9 +1478,10 @@ async function autoCheckUpdates() {
   if (!info || !info.repo || info.frozen) return;
   const r = await api('update_check').catch(() => null);
   if (r && r.ok && r.newer) {
+    const known = upd.remote?.version === r.version;
     upd.remote = r;
     $('#upd-dot').hidden = false;
-    toast(`Update auf Version ${r.version} verfügbar`, 'download');
+    if (!known) toast(`Update auf Version ${r.version} verfügbar – unten links auf Updates`, 'download');
   }
 }
 
@@ -1525,7 +1537,7 @@ function bindGallery(container, shots) {
 function openLightbox(list, i) {
   lb.list = list; lb.i = i;
   showShot();
-  $('#lightbox').hidden = false;
+  showEl($('#lightbox'));
 }
 function showShot() {
   const s = lb.list[lb.i];
@@ -1547,7 +1559,7 @@ async function showWhatsNew() {
   if (!r || !r.show || !(r.changes || []).length) return;
   $('#news-title').textContent = `Neu in Lumen ${r.version}`;
   $('#news-list').innerHTML = changesHtml(r.changes);
-  $('#news-modal').hidden = false;
+  showEl($('#news-modal'));
 }
 
 /* ======================================================================= Sammlungen */
@@ -1562,7 +1574,7 @@ function askName(title, value, okLabel) {
     $('#prompt-ok').textContent = okLabel || 'OK';
     const inp = $('#prompt-input');
     inp.value = value || '';
-    m.hidden = false;
+    showEl(m);
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
     const done = (v) => { $('#prompt-form').onsubmit = null; m.onmousedown = null; closeModal(m); resolve(v); };
     $('#prompt-form').onsubmit = (e) => { e.preventDefault(); done(inp.value.trim() || null); };
@@ -1715,6 +1727,7 @@ function boot() {
   loadWishlist().then(renderNav).catch(() => {});
   load();
   setTimeout(autoCheckUpdates, 4000);
+  setInterval(autoCheckUpdates, 6 * 3600 * 1000);  // läuft Lumen lange (Autostart), trotzdem Updates finden
   setTimeout(showWhatsNew, 900);
 }
 

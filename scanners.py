@@ -302,9 +302,21 @@ def _guess_exe(name, location, icon):
     return str(exes[0])
 
 
+def _battlenet_exe(entries):
+    for e in entries:
+        if e["name"].strip().lower() == "battle.net":
+            for cand in (Path(_clean_path(e["location"])) / "Battle.net.exe", Path(_clean_path(e["icon"]))):
+                if cand.name.lower() == "battle.net.exe" and cand.is_file():
+                    return str(cand)
+    default = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Battle.net" / "Battle.net.exe"
+    return str(default) if default.is_file() else None
+
+
 def scan_uninstall_launchers():
     games, seen = [], set()
-    for e in _uninstall_entries():
+    entries = _uninstall_entries()
+    bnet = _battlenet_exe(entries) if any(PUBLISHERS.get(e["publisher"].lower().strip(" .")) == "battlenet" for e in entries) else None
+    for e in entries:
         source = PUBLISHERS.get(e["publisher"].lower().strip(" .")) or PUBLISHERS.get(e["publisher"].lower().split(",")[0].strip())
         if not source or _SKIP_NAMES.search(e["name"]):
             continue
@@ -321,7 +333,9 @@ def scan_uninstall_launchers():
                 launch = {"type": "exe", "target": m.group(1), "args": f"--launch-product={m.group(2)} --launch-patchline=live"}
         if source == "battlenet":
             code = next((c for k, c in BLIZZARD_CODES.items() if name.lower().startswith(k)), None)
-            if code:
+            if code and bnet:  # startet das Spiel direkt über Battle.net
+                launch = {"type": "exe", "target": bnet, "args": f'--exec="launch {code}"', "cwd": str(Path(bnet).parent)}
+            elif code:
                 launch = {"type": "uri", "target": f"battlenet://{code}"}
         if not launch:
             exe = _guess_exe(name, e["location"], e["icon"])

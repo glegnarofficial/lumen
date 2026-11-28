@@ -1,5 +1,11 @@
 # Was ist neu in Lumen
 
+## 2.2.1
+- Battle.net-Spiele starten direkt (nicht nur die Launcher-Seite)
+- Lumen sucht auch bei langer Laufzeit regelmäßig nach Updates
+- Stabiler: sicheres Speichern bei gleichzeitigen Änderungen, kein Speicherleck bei langen Sitzungen
+- Fix: Detailansicht verschwand, wenn man sie direkt nach dem Schließen wieder öffnete
+
 ## 2.2.0
 - Erkennt jetzt auch Spiele von EA App, Battle.net, Rockstar, Riot, Amazon Games und Xbox/Game Pass
 - Alle Stores werden gleichzeitig gescannt – schnellerer Start beim ersten Mal
