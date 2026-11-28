@@ -107,15 +107,26 @@ check("Steam-Besitz (live, öffentliches Profil)", _owned_live)
 
 
 def _owned_diag():
+    import json as _json
     import re as _re
     import owned
     acc = owned.resolve_steam_id("robinwalker")
     raw = owned._get(f"https://steamcommunity.com/profiles/{acc['id64']}/games/?tab=all")
-    out = {"len": len(raw)}
-    for marker in ("rgGames", "gameslist", "SSR", "renderContext", "loaderData", "queryData", "appid", "playtime_forever", "rtime_last_played"):
-        k = raw.find(marker)
-        out[marker] = (k, raw[max(0, k - 60):k + 90].replace("\n", " ")) if k >= 0 else None
-    out["scripts"] = _re.findall(r'<script[^>]+src="([^"]+)"', raw)[:6]
+    out = {}
+    for m in _re.finditer(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', raw, _re.S):
+        try:
+            d = _json.loads(m.group(1))
+        except ValueError:
+            continue
+        out["keys"] = list(d)[:12]
+        txt = _json.dumps(d)
+        for mk in ("OwnedGames", "owned_games", "playtime_forever", "rtime_last_played", "\"appid\""):
+            k = txt.find(mk)
+            out[mk] = txt[max(0, k - 120):k + 120] if k >= 0 else None
+        qd = d.get("queryData")
+        if qd is not None:
+            out["queryData_type"] = type(qd).__name__
+            out["queryData_head"] = str(qd)[:300]
     return out
 
 
