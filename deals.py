@@ -243,6 +243,11 @@ def steam_search(query, f, country, currency):
     return parse_steam_rows(data.get("results_html", ""), currency)
 
 
+def _screens(d):
+    return [{"thumb": x.get("path_thumbnail"), "full": x.get("path_full")}
+            for x in (d.get("screenshots") or [])[:8] if x.get("path_full")]
+
+
 def steam_details(appid, country, currency):
     data = _request("https://store.steampowered.com/api/appdetails?" +
                     urllib.parse.urlencode({"appids": appid, "cc": country.lower(), "l": "german"}))
@@ -271,6 +276,7 @@ def steam_details(appid, country, currency):
     req = d.get("pc_requirements") if isinstance(d.get("pc_requirements"), dict) else {}
     return {
         "rating": rating,
+        "screenshots": _screens(d),
         "requirements": {"minimum": req.get("minimum"), "recommended": req.get("recommended")},
         "offer": off,
         "description": html.unescape(re.sub(r"<[^>]+>", "", d.get("short_description", ""))).strip(),
@@ -297,7 +303,8 @@ def steam_info(appid):
     except DealError:
         pass
     return {"minimum": req.get("minimum"), "recommended": req.get("recommended"), "rating": rating,
-            "metacritic": (d.get("metacritic") or {}).get("score"), "name": d.get("name")}
+            "metacritic": (d.get("metacritic") or {}).get("score"), "name": d.get("name"),
+            "screenshots": _screens(d), "description": html.unescape(re.sub(r"<[^>]+>", "", d.get("short_description", ""))).strip()}
 
 
 def steam_wishlist(steamid):
@@ -1053,6 +1060,7 @@ class Deals:
             "rating": e.get("rating"),
             "appid": e["ids"].get("steam"),
             "requirements": det.get("requirements"),
+            "screenshots": det.get("screenshots") or [],
             "historyLow": history_low,
             "currency": cur,
             "free": e.get("free"),

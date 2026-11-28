@@ -608,7 +608,7 @@ class Api:
     def _steam_info(self, appid):
         appid = str(appid)
         hit = self._steaminfo.get(appid)
-        if hit and time.time() - hit.get("at", 0) < STEAMINFO_TTL:
+        if hit and "screenshots" in hit and time.time() - hit.get("at", 0) < STEAMINFO_TTL:
             return hit
         try:
             info = deals.steam_info(appid)
@@ -647,7 +647,8 @@ class Api:
             pass
         self._save_steaminfo()
         return {"perf": self._perf_for(info), "rating": (info or {}).get("rating"),
-                "metacritic": (info or {}).get("metacritic"), "system": self._system()}
+                "metacritic": (info or {}).get("metacritic"), "system": self._system(),
+                "screenshots": (info or {}).get("screenshots") or [], "description": (info or {}).get("description")}
 
     # ------------------------------------------------------------------ Wunschliste
     WISH_INTERVAL = 6 * 3600
@@ -851,6 +852,15 @@ class Api:
         return {"version": VERSION, "repo": self._state["settings"].get("update_repo", ""),
                 "frozen": updater.is_frozen()}
 
+    def whats_new(self):
+        """Nach einem Update einmalig zeigen, was neu ist."""
+        seen = self._state.get("seen_version")
+        self._state["seen_version"] = VERSION
+        self._save()
+        if not seen or seen == VERSION:
+            return {"show": False, "version": VERSION}
+        return {"show": True, "version": VERSION, "changes": updater.parse_changelog(updater.local_changelog(), seen)}
+
     def update_set_repo(self, repo):
         self._state["settings"]["update_repo"] = (repo or "").strip()
         self._save()
@@ -886,7 +896,7 @@ class Api:
         self._remote_update = info
         newer = updater.parse_version(info["version"]) > updater.parse_version(VERSION)
         return {"ok": True, "version": info["version"], "current": VERSION, "newer": newer, "notes": info["notes"],
-                "browserUrl": info.get("browser_url")}
+                "changes": info.get("changes") or [], "browserUrl": info.get("browser_url")}
 
     def update_download(self):
         if not self._remote_update:
@@ -933,8 +943,8 @@ class Api:
 def _window_geometry(state: dict):
     """Letzte Fenstergröße/-position – nur übernehmen, wenn sie noch auf einem Bildschirm liegt."""
     g = state.get("window") or {}
-    w = max(1000, min(int(g.get("width") or 1380), 7680))
-    h = max(640, min(int(g.get("height") or 860), 4320))
+    w = max(720, min(int(g.get("width") or 1380), 7680))
+    h = max(520, min(int(g.get("height") or 860), 4320))
     x, y = g.get("x"), g.get("y")
     if x is None or y is None or not winutil.point_visible(x + 80, y + 20):
         x = y = None  # zentriert öffnen
@@ -954,7 +964,7 @@ def main():
         height=geo["height"],
         x=geo["x"],
         y=geo["y"],
-        min_size=(960, 600),
+        min_size=(720, 520),
         maximized=geo["maximized"] and not start_minimized,
         minimized=start_minimized,
         background_color="#0a0b10",
@@ -996,7 +1006,14 @@ def main():
     window.events.restored += on_restored
     window.events.closing += on_closing
     threading.Thread(target=api._wish_scheduler, daemon=True).start()
-    webview.start(http_server=True, debug=os.environ.get("LUMEN_DEBUG") == "1")
+    start_args = {"http_server": True, "debug": os.environ.get("LUMEN_DEBUG") == "1"}
+    try:
+        import inspect
+        if "icon" in inspect.signature(webview.start).parameters and winutil.ICON.is_file():
+            start_args["icon"] = str(winutil.ICON)
+    except (TypeError, ValueError):
+        pass
+    webview.start(**start_args)
 
 
 def _report_crash(exc: BaseException):

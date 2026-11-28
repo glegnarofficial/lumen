@@ -1,0 +1,38 @@
+# Was ist neu in Lumen
+
+## 2.0.0
+- Fenster „Was ist neu“ nach jedem Update, Änderungen schon vor dem Installieren sichtbar
+- Screenshots in der Detailansicht (Bibliothek und Preisvergleich), groß ansehen per Klick
+- „Store-Seite öffnen“ für Steam-Spiele
+- Feinschliff und kleinere Fehlerbehebungen
+
+## 1.9.0
+- Sammlungen: eigene Gruppen per Rechtsklick, umbenennen und löschen
+- Spielzeit aus GOG Galaxy (auch für dort verknüpfte Spiele)
+- Lumen misst die Spielzeit von .exe-Spielen, die über Lumen starten
+
+## 1.8.1
+- Steam-Wunschliste mit einem Klick importieren
+- Neue Ansicht „Noch nicht gespielt“
+- Cover-Updates ohne Flackern
+
+## 1.8.0
+- Echtes Windows-Fenster: Andocken links/rechts, Vollbild am oberen Rand, Snap-Layouts, dunkle Titelleiste
+- Merkt sich Fenstergröße und -position, eigenes App-Icon
+- Sofortstart aus dem Cache, Bibliothek wird im Hintergrund gescannt
+- Startseite mit Weiterspielen, Wunschliste-Deals, Gerade gratis, Meistgespielt und Zufallsspiel
+- Echte Steam-Spielzeit, Sortierung nach Spielzeit/Größe, Covergröße-Regler
+- Pfeiltasten- und Controller-Steuerung, Tastenkürzel
+- Beim Spielstart minimieren, Mit Windows starten, Windows-Benachrichtigungen
+
+## 1.7.3
+- Updater robuster (mehrere Wege zu GitHub, Zertifikats-Rückfall, genaue Fehlermeldungen)
+
+## 1.7.0
+- Bewertungen (Steam, GOG, Metacritic) mit Filter
+- Leistungs-Check: Läuft das Spiel auf deinem PC?
+
+## 1.6.0
+- Wunschliste mit Preisalarm
+- Suche außerhalb der Stores: itch.io, FreeToGame, GamerPower, GitHub
+- Animationen

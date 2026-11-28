@@ -222,6 +222,7 @@
         <div class="deal-sub" id="dm-sub"></div>
       </div>
       <div class="deal-links" id="dm-links"></div>
+      <div class="gallery" id="dm-gallery"></div>
       <div class="ratings" id="dm-ratings"></div>
       <div class="perf-slot" id="dm-perf"></div>
       <p class="deal-desc" id="dm-desc" hidden></p>
@@ -349,6 +350,24 @@
         <button type="submit" class="btn-primary" id="prompt-ok">Anlegen</button>
       </div>
     </form>
+  </div>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <button class="icon-btn lb-close" data-lb="close"><span data-icon="close"></span></button>
+    <button class="icon-btn lb-nav prev" data-lb="prev">‹</button>
+    <img id="lb-img" alt="">
+    <button class="icon-btn lb-nav next" data-lb="next">›</button>
+    <div class="lb-count" id="lb-count"></div>
+  </div>
+
+  <div class="modal" id="news-modal" hidden>
+    <div class="modal-card news-card">
+      <button type="button" class="icon-btn modal-close" data-close><span data-icon="close"></span></button>
+      <div class="upd-hero"><span data-icon="gift"></span></div>
+      <h2 id="news-title">Neu in Lumen</h2>
+      <div class="news-list" id="news-list"></div>
+      <div class="settings-actions"><button type="button" class="btn-primary" data-close>Los geht's</button></div>
+    </div>
   </div>
 
   <div class="menu" id="menu" hidden></div>

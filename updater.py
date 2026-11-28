@@ -168,6 +168,25 @@ def normalize_repo(repo: str) -> str:
     return repo
 
 
+def parse_changelog(text: str, newer_than: str = "0.0.0", limit: int = 5):
+    """Liefert [(version, [punkte])] für alle Versionen, die neuer sind als newer_than."""
+    out = []
+    for m in re.finditer(r"^##\s*v?([\d.]+)\s*\n(.*?)(?=^##\s|\Z)", text or "", re.M | re.S):
+        ver, body = m.group(1), m.group(2)
+        if parse_version(ver) <= parse_version(newer_than):
+            continue
+        points = [re.sub(r"^[-*]\s*", "", l).strip() for l in body.splitlines() if l.strip().startswith(("-", "*"))]
+        out.append((ver, points))
+    return out[:limit]
+
+
+def local_changelog():
+    try:
+        return (APP_DIR / "CHANGELOG.md").read_text("utf-8")
+    except OSError:
+        return ""
+
+
 def zip_url(repo: str, branch: str = "main") -> str:
     return f"https://codeload.github.com/{normalize_repo(repo)}/zip/refs/heads/{branch}"
 
@@ -193,8 +212,14 @@ def check_github(repo: str) -> dict:
             m = re.search(r'VERSION\s*=\s*["\']([^"\']+)', text)
             if not m:
                 break
-            return {"version": m.group(1), "url": zip_url(repo, branch), "notes": "", "current": VERSION,
-                    "browser_url": zip_url(repo, branch)}
+            notes = []
+            try:
+                cl = _get(url.replace("version.py", "CHANGELOG.md")).decode("utf-8", "ignore")
+                notes = parse_changelog(cl, VERSION)
+            except Exception:  # noqa: BLE001
+                pass
+            return {"version": m.group(1), "url": zip_url(repo, branch), "notes": "", "changes": notes,
+                    "current": VERSION, "browser_url": zip_url(repo, branch)}
     try:  # Rückfall: Releases über die API
         rel = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest", api=True))
         asset = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")), None)

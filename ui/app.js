@@ -392,8 +392,9 @@ function openDetail(g) {
     api('perf_detail', g.appid).then((r) => {
       if (state.detail !== g.id) return;
       const ratings = [r.rating, r.metacritic ? { pct: r.metacritic, source: 'Metacritic', count: 0 } : null].filter(Boolean);
-      extra.innerHTML = `<div class="ratings">${ratingsBlock(ratings)}</div>${r.perf ? perfPanel(r.perf, r.system) : ''}`;
+      extra.innerHTML = `${r.description ? `<p class="detail-desc">${esc(r.description)}</p>` : ''}<div class="ratings">${ratingsBlock(ratings)}</div>${galleryHtml(r.screenshots)}${r.perf ? perfPanel(r.perf, r.system) : ''}`;
       hydrateIcons(extra);
+      bindGallery(extra, r.screenshots || []);
       if (r.perf) perfCache[g.appid] = { level: r.perf.level, title: r.perf.title };
     }).catch(() => { extra.innerHTML = ''; });
   }
@@ -523,6 +524,7 @@ function openMenu(g, x, y) {
     '-',
     ['folder2', 'Zu Sammlung …', () => openCollectionMenu(g, x, y), null, true],
     ['tag', 'Preise vergleichen', () => goShop(g.name)],
+    ...(g.appid ? [['globe', 'Store-Seite öffnen', () => api('open_url', `https://store.steampowered.com/app/${g.appid}/`)]] : []),
     ['image', 'Cover ändern …', () => changeCover(g.id)],
     ...(g.custom ? [['undo', 'Original-Cover', () => resetCover(g.id)]] : [['refresh', 'Cover neu suchen', () => refindArt(g.id)]]),
     ['edit', 'Umbenennen', () => { if (state.detail !== g.id) openDetail(g); startRename(); }],
@@ -637,6 +639,12 @@ function bindEvents() {
     if (e.target === m || e.target.closest('[data-close]')) closeModal(m);
   }));
   bindShopEvents();
+  $('#lightbox').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lb]');
+    if (b?.dataset.lb === 'prev') stepShot(-1);
+    else if (b?.dataset.lb === 'next') stepShot(1);
+    else if (b || e.target.id === 'lightbox') hideAnimated($('#lightbox'));
+  });
   bindUpdateEvents();
   bindWishEvents();
   window.addEventListener('resize', () => { movePill(); moveScopeThumb(); });
@@ -647,7 +655,7 @@ function bindEvents() {
   $('#d-play').onclick = () => launch(state.detail);
   $('#d-fav').onclick = () => toggleFavorite(state.detail);
   $('#d-more').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(findGame(state.detail), r.left, r.bottom + 8); };
-  $('#detail').addEventListener('mousedown', (e) => { if (e.target.classList.contains('detail-shade')) closeDetail(); });
+  $('#detail').addEventListener('mousedown', (e) => { if (e.target.classList.contains('detail-shade') || e.target.id === 'detail') closeDetail(); });
   $('#detail').addEventListener('click', (e) => { if (e.target.closest('[data-open-settings]')) openSettings(); });
   $('#d-title').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); finishRename(true); }
@@ -666,8 +674,13 @@ function bindEvents() {
     if ((e.ctrlKey || e.metaKey) && /^[1-5]$/.test(e.key)) { e.preventDefault(); goView(['home', 'all', 'favorites', 'shop', 'wishlist'][+e.key - 1]); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); return; }
     if (e.key === 'F5') { e.preventDefault(); rescan(); return; }
+    if (!$('#lightbox').hidden) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); stepShot(1); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepShot(-1); return; }
+      if (e.key === 'Escape') { hideAnimated($('#lightbox')); return; }
+    }
     if (e.key === 'Escape') {
-      const modal = [...document.querySelectorAll('.modal')].find((m) => !m.hidden);
+      const modal = [...document.querySelectorAll('.modal')].find((m) => !m.hidden && m.getClientRects().length);
       if (!$('#menu').hidden) closeMenu(); else if (modal) closeModal(modal); else if (state.detail) closeDetail();
       return;
     }
@@ -1023,6 +1036,7 @@ async function openDeal(key) {
   $('#dm-desc').hidden = true;
   $('#dm-tags').innerHTML = '';
   $('#dm-links').innerHTML = '';
+  $('#dm-gallery').innerHTML = '';
   $('#dm-ratings').innerHTML = '';
   $('#dm-perf').innerHTML = preview.appid ? '<div class="perf-panel loading"><div class="spinner"></div>Prüfe, wie das Spiel auf deinem PC läuft …</div>' : '';
   setWishBtn(key);
@@ -1055,6 +1069,8 @@ async function openDeal(key) {
   if (res.meta?.instructions) links.push(`<span class="hint-sm">${esc(res.meta.instructions.slice(0, 220))}</span>`);
   $('#dm-links').innerHTML = links.join('');
   $('#dm-ratings').innerHTML = ratingsBlock(res.ratings);
+  $('#dm-gallery').innerHTML = galleryHtml(res.screenshots);
+  bindGallery($('#dm-gallery'), res.screenshots || []);
   $('#dm-perf').innerHTML = res.perf ? perfPanel(res.perf, state.system?.profile) : '';
   if (res.appid && res.perf) perfCache[res.appid] = { level: res.perf.level, title: res.perf.title };
   hydrateIcons($('#dm-perf'));
@@ -1386,7 +1402,7 @@ function showRemote(r) {
   if (!r.newer) { updStatus(`Du hast die neueste Version (<b>${esc(r.current)}</b>).`, 'good'); return; }
   updStatus(`
     <div><b>Version ${esc(r.version)}</b> ist verfügbar (du hast ${esc(r.current)}).</div>
-    ${r.notes ? `<div class="notes">${esc(r.notes)}</div>` : ''}
+    ${(r.changes || []).length ? `<div class="notes news-list">${changesHtml(r.changes)}</div>` : r.notes ? `<div class="notes">${esc(r.notes)}</div>` : ''}
     <button type="button" class="btn-primary" id="upd-get"><span data-icon="download"></span>Herunterladen &amp; installieren</button>`, 'good');
   $('#upd-get').onclick = async (e) => {
     e.currentTarget.disabled = true; e.currentTarget.textContent = 'Lade herunter …';
@@ -1448,6 +1464,43 @@ function bindUpdateEvents() {
     toast('GitHub-Repo gespeichert', 'download');
     $('#upd-check').click();
   };
+}
+
+/* ======================================================================= Screenshots */
+const lb = { list: [], i: 0 };
+function galleryHtml(shots) {
+  if (!shots || !shots.length) return '';
+  return `<div class="gallery-strip">${shots.map((s, i) => `<button class="shot" data-shot="${i}"><img loading="lazy" src="${esc(s.thumb || s.full)}" alt=""></button>`).join('')}</div>`;
+}
+function bindGallery(container, shots) {
+  container.querySelectorAll('[data-shot]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openLightbox(shots, +b.dataset.shot); }));
+}
+function openLightbox(list, i) {
+  lb.list = list; lb.i = i;
+  showShot();
+  $('#lightbox').hidden = false;
+}
+function showShot() {
+  const s = lb.list[lb.i];
+  if (!s) return;
+  const img = $('#lb-img');
+  img.classList.remove('in'); void img.offsetWidth;
+  img.src = s.full || s.thumb;
+  img.classList.add('in');
+  $('#lb-count').textContent = `${lb.i + 1} / ${lb.list.length}`;
+}
+function stepShot(d) { lb.i = (lb.i + d + lb.list.length) % lb.list.length; showShot(); }
+
+/* ======================================================================= Was ist neu */
+function changesHtml(changes) {
+  return (changes || []).map(([ver, points]) => `<div class="news-ver"><b>Version ${esc(ver)}</b><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('');
+}
+async function showWhatsNew() {
+  const r = await api('whats_new').catch(() => null);
+  if (!r || !r.show || !(r.changes || []).length) return;
+  $('#news-title').textContent = `Neu in Lumen ${r.version}`;
+  $('#news-list').innerHTML = changesHtml(r.changes);
+  $('#news-modal').hidden = false;
 }
 
 /* ======================================================================= Sammlungen */
@@ -1615,6 +1668,7 @@ function boot() {
   loadWishlist().then(renderNav).catch(() => {});
   load();
   setTimeout(autoCheckUpdates, 4000);
+  setTimeout(showWhatsNew, 900);
 }
 
 window.lumen = {
@@ -1683,11 +1737,12 @@ const Mock = (() => {
     save_settings: (v) => wait({ ok: true, itadKey: v.itadKey, country: v.country, currency: 'EUR', cheapshark: v.cheapshark, sources: { steam: true, gog: true, epic: true, itad: !!v.itadKey, cheapshark: v.cheapshark, itch: true, freetogame: true, gamerpower: true, github: true } }),
     open_url: () => wait(true),
     refind_art: () => wait(true),
+    whats_new: () => wait({ show: true, version: '2.0.0', changes: [['2.0.0', ['Screenshots in der Detailansicht', 'Fenster „Was ist neu“']], ['1.9.0', ['Sammlungen']]] }),
     system_info: () => wait(mockSystem),
     system_redetect: () => wait(mockSystem),
     system_set_override: (o) => { mockSystem.override = o; if (o.gpu) mockSystem.profile.gpu = o.gpu; return wait(mockSystem); },
     perf_batch: (ids) => wait(Object.fromEntries(ids.map((id) => { const lv = ['great', 'good', 'good', 'ok', 'low', 'no'][(+String(id).replace(/\D/g, '') || 3) % 6]; return [id, { level: lv, title: lv, rating: { pct: 70 + (+String(id).replace(/\D/g, '') % 29), count: 1234, desc: 'Sehr positiv', source: 'Steam' } }]; }))),
-    perf_detail: (id) => wait({ perf: mockPerf, rating: { pct: 92, count: 45210, desc: 'Sehr positiv', source: 'Steam' }, metacritic: 86, system: mockSystem.profile }),
+    perf_detail: (id) => wait({ screenshots: mockShots, description: 'Sammle eine Gruppe, erkunde die Vergessenen Reiche und schreibe deine eigene Geschichte.', perf: mockPerf, rating: { pct: 92, count: 45210, desc: 'Sehr positiv', source: 'Steam' }, metacritic: 86, system: mockSystem.profile }),
     wishlist: () => wait({ items: mockWish, checking: false }),
     wishlist_toggle: (key, preview) => {
       const i = mockWish.findIndex((w) => w.key === key);
@@ -1729,7 +1784,7 @@ const Mock = (() => {
       const offers = [['Gamesplanet', 1, false], ['Steam', 1.12, false], ['GOG', 1.2, false], ['Fanatical', 0.97, true], ['Humble Store', 1.05, true]]
         .map(([shop, k, approx]) => ({ shop, price: +(Math.min(base * k, reg)).toFixed(2), regular: reg, cut: Math.max(0, Math.round((1 - Math.min(base * k, reg) / reg) * 100)), url: 'https://example.com', currency: 'EUR', approx, drm: shop === 'GOG' ? 'DRM-frei' : 'Steam', voucher: shop === 'Gamesplanet' ? 'WINTER10' : null }))
         .sort((a, b) => a.approx - b.approx || a.price - b.price);
-      return wait({ ok: true, title: d.title, currency: 'EUR', offers, best: offers[0], appid: '1091500', perf: mockPerf,
+      return wait({ ok: true, title: d.title, currency: 'EUR', offers, best: offers[0], appid: '1091500', perf: mockPerf, screenshots: mockShots,
         ratings: [{ pct: 86, count: 712345, desc: 'Sehr positiv', source: 'Steam' }, { pct: 86, count: 0, desc: 'Kritiker', source: 'Metacritic' }], historyLow: +(base * 0.8).toFixed(2), tags: d.tags, description: 'Ein episches Abenteuer in einer offenen Welt voller Entscheidungen, Geheimnisse und Gefahren.', release: '10. Dez. 2020', metacritic: 86, free: d.free, page: 'https://isthereanydeal.com', sources: [{ name: 'Steam', ok: true }, { name: 'CheapShark', ok: true }] });
     },
   };
@@ -1744,6 +1799,7 @@ var mockDeals = [
 ].map(([title, price, regular, shop, tags], i) => ({ key: 'd' + i, appid: String(1000 + i), rating: { pct: [94, 96, 98, 97, 92, 91, 86, 79, 95, 98, 85, 88][i], count: 10000 + i * 777, desc: 'Sehr positiv', source: 'Steam' }, title, images: [], tags, shops: [shop, 'GOG', 'Fanatical'].slice(0, 1 + (i % 3)), best: { shop, price, regular, cut: regular ? Math.round((1 - price / regular) * 100) : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));
 var mockOss = [['0 A.D.', 3200, 'C++', ['strategy']], ['Veloren', 6100, 'Rust', ['rpg', 'openworld', 'multiplayer']], ['SuperTuxKart', 5000, 'C++', ['racing']], ['Mindustry', 23000, 'Java', ['strategy', 'indie']]]
   .map(([title, stars, language, tags], i) => ({ key: 'o' + i, title, images: [], tags: [...tags, 'opensource'], kinds: ['opensource'], meta: { stars, language, license: 'GPL-3.0' }, shops: ['GitHub'], best: { shop: 'GitHub', price: 0, regular: null, cut: 0, url: 'https://github.com', currency: 'EUR' } }));
+var mockShots = Array.from({ length: 5 }, (_, i) => { const svg = (w, h) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${i * 60},60%,35%)"/><stop offset="1" stop-color="hsl(${i * 60 + 40},70%,15%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="55%" font-size="${h / 6}" fill="white" fill-opacity=".4" text-anchor="middle" font-family="sans-serif">Screenshot ${i + 1}</text></svg>`); return { thumb: svg(320, 180), full: svg(1600, 900) }; });
 var mockCols = [{ id: 'c0', name: 'Mit Freunden', games: ['steam:7', 'epic:8', 'epic:11'] }];
 var mockSystem = { profile: { gpu: 'NVIDIA GeForce RTX 3070', cpu: 'AMD Ryzen 5 5600X 6-Core Processor', ram_gb: 16, gpu_score: 130, cpu_score: 155 }, override: {}, gpus: [] };
 var mockPerf = { level: 'good', title: 'Läuft flüssig', text: 'Empfohlene Anforderungen erfüllt – hohe Details, ~60 FPS in 1080p', storage: '70 GB SSD', parts: [
