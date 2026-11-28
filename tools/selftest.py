@@ -118,7 +118,7 @@ def _owned_diag():
     m = _re.search(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', raw, _re.S)
     if m:
         d = _json.loads(m.group(1))
-        out["loader"] = _json.dumps(d.get("loaderData"))[:400]
+        out["loader_has_games"] = "playtime" in _json.dumps(d.get("loaderData"))
     for name, url in (
         ("api_nokey", "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?" + _up.urlencode({"steamid": sid, "include_appinfo": 1})),
         ("api_json", "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?" + _up.urlencode({"input_json": _json.dumps({"steamid": sid, "include_appinfo": True})})),
