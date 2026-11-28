@@ -1064,7 +1064,7 @@ def main():
     start_minimized = "--minimized" in sys.argv
     window = webview.create_window(
         APP_NAME,
-        url="ui/index.html",
+        url=str(winutil.APP_DIR / "ui" / "index.html"),  # absolut: egal, von wo Lumen gestartet wird
         js_api=api,
         width=geo["width"],
         height=geo["height"],

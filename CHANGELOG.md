@@ -1,5 +1,8 @@
 # Was ist neu in Lumen
 
+## 2.4.1
+- Oberfläche wird über einen festen Pfad geladen – zuverlässig auch beim Autostart und nach Updates
+
 ## 2.4.0
 - Großbild-Modus (F11 oder Select am Controller): Vollbild, große Cover, ideal für Fernseher und Couch
 - Daten sichern und wiederherstellen (Einstellungen) – Bibliothek, Favoriten, Sammlungen, Wunschliste und Einstellungen
