@@ -154,7 +154,7 @@ def install(info: dict, backup_dir: Path) -> dict:
 def restart():
     """Startet Lumen neu (neuer Prozess), der alte beendet sich danach."""
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    subprocess.Popen([sys.executable, str(APP_DIR / "app.py")], cwd=APP_DIR, creationflags=flags, close_fds=True)
+    subprocess.Popen([sys.executable, str(APP_DIR / "app.py"), "--after-update"], cwd=APP_DIR, creationflags=flags, close_fds=True)
 
 
 # ------------------------------------------------------------------ GitHub

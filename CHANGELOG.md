@@ -1,5 +1,9 @@
 # Was ist neu in Lumen
 
+## 2.6.1
+- Lumen läuft nur noch einmal: ein zweiter Start holt das vorhandene Fenster nach vorne
+- Neustart nach einem Update wartet sauber, bis die alte Version beendet ist
+
 ## 2.6.0
 - Startoptionen pro Spiel (z. B. -dx11), auch für Steam-Spiele – im ⋯-Menü oder per Rechtsklick
 - Statistik auf der Startseite: Spielzeit nach Store, Top 5, angespielte Spiele, Speicherplatz

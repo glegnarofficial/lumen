@@ -1068,6 +1068,57 @@ class Api:
         self._window.destroy()
 
 
+SINGLE_PORT = 47811  # lokaler Port: nur eine Lumen-Instanz gleichzeitig
+
+
+def _single_instance(wait_seconds: float = 0.0):
+    """Gibt einen Server-Socket zurück, wenn wir die einzige Instanz sind – sonst None
+    (und das laufende Lumen wird gebeten, sein Fenster zu zeigen)."""
+    import socket
+    deadline = time.time() + wait_seconds
+    while True:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            if os.name == "nt":  # exklusiv, damit kein zweites Programm denselben Port belegt
+                srv.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", -5), 1)
+            else:
+                srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            srv.bind(("127.0.0.1", SINGLE_PORT))
+            srv.listen(2)
+            return srv
+        except OSError:
+            srv.close()
+            if time.time() < deadline:  # nach einem Update: warten, bis die alte Version beendet ist
+                time.sleep(0.3)
+                continue
+            try:
+                with socket.create_connection(("127.0.0.1", SINGLE_PORT), timeout=2) as c:
+                    c.sendall(b"show")
+            except OSError:
+                pass
+            return None
+
+
+def _listen_for_show(srv, api):
+    def loop():
+        while True:
+            try:
+                conn, _ = srv.accept()
+                with conn:
+                    if conn.recv(16) == b"show" and api._window:
+                        try:
+                            api._window.restore()
+                            api._window.show()
+                            api._window.on_top = True
+                            time.sleep(0.2)
+                            api._window.on_top = False
+                        except Exception:
+                            pass
+            except OSError:
+                return
+    threading.Thread(target=loop, daemon=True).start()
+
+
 def _window_geometry(state: dict):
     """Letzte Fenstergröße/-position – nur übernehmen, wenn sie noch auf einem Bildschirm liegt."""
     g = state.get("window") or {}
@@ -1080,8 +1131,12 @@ def _window_geometry(state: dict):
 
 
 def main():
+    srv = _single_instance(wait_seconds=12 if "--after-update" in sys.argv else 0)
+    if srv is None:
+        return  # Lumen läuft schon – das vorhandene Fenster wurde nach vorne geholt
     winutil.set_app_id()
     api = Api()
+    _listen_for_show(srv, api)
     geo = _window_geometry(api._state)
     start_minimized = "--minimized" in sys.argv
     window = webview.create_window(
