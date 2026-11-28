@@ -18,6 +18,7 @@ const SOURCES = {
 const ICONS = {
   folder2: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><circle cx="4.8" cy="6.5" r="1"/><circle cx="4.8" cy="12" r="1"/><circle cx="4.8" cy="17.5" r="1"/></svg>',
   dice: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.8" cy="8.8" r="1.1" fill="currentColor"/><circle cx="15.2" cy="15.2" r="1.1" fill="currentColor"/><circle cx="15.2" cy="8.8" r="1.1" fill="currentColor"/><circle cx="8.8" cy="15.2" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/></svg>',
   keyboard: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>',
@@ -269,6 +270,29 @@ function cardEl(g) {
   return el;
 }
 
+function rowEl(g) {
+  const src = SOURCES[g.source] || SOURCES.manual;
+  const el = document.createElement('button');
+  el.className = 'lrow';
+  el.dataset.id = g.id;
+  if (g.appid) el.dataset.app = g.appid;
+  const thumb = document.createElement('div');
+  thumb.className = 'lthumb';
+  thumb.appendChild(tileFor(g.name));
+  const urls = g.cover.length ? g.cover : g.hero;
+  if (urls.length) { const i = document.createElement('img'); i.alt = ''; i.loading = 'lazy'; thumb.appendChild(i); loadArt(i, urls); }
+  el.appendChild(thumb);
+  el.insertAdjacentHTML('beforeend', `
+    <span class="lname">${g.favorite ? `<span class="lfav">${icon('star')}</span>` : ''}${esc(g.name)}</span>
+    <span class="lsrc" style="--c:${src.color}">${esc(src.label)}</span>
+    <span class="lcol">${g.playtime ? fmtHours(g.playtime) : '–'}</span>
+    <span class="lcol">${g.lastPlayed ? esc(timeAgo(g.lastPlayed)) : '–'}</span>
+    <span class="lcol">${g.size ? fmtSize(g.size) : '–'}</span>
+    <span class="lperf">${g.appid && perfCache[g.appid] ? perfPill(perfCache[g.appid]) : ''}</span>
+    <span class="lplay" data-play="${esc(g.id)}" title="Spielen">${icon('play')}</span>`);
+  return el;
+}
+
 function wideEl(g) {
   const el = document.createElement('button');
   el.className = 'wide';
@@ -307,7 +331,19 @@ function render() {
   $('#grid-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}${total >= 60 ? ` · ${fmtHours(total)} gespielt` : ''}` : '';
   $('#lib-sort').closest('.select').hidden = state.view === 'recent';
   $('#lib-sort').value = state.sort;
-  fillGrid($('#grid'), list.map(cardEl));
+  const layout = loadPref('layout', 'grid');
+  $('#grid').classList.toggle('as-list', layout === 'list');
+  document.querySelectorAll('#view-seg [data-layout]').forEach((b) => b.classList.toggle('on', b.dataset.layout === layout));
+  $('.size-ctl').hidden = layout === 'list';
+  fillGrid($('#grid'), list.map(layout === 'list' ? rowEl : cardEl));
+  if (layout === 'list' && list.length) {
+    const sortOn = (k) => (state.sort === k ? 'on' : '');
+    $('#grid').insertAdjacentHTML('afterbegin', `<div class="lhead"><span></span>
+      <button data-hsort="name" class="${sortOn('name')}">Name</button><span>Store</span>
+      <button data-hsort="playtime" class="${sortOn('playtime')}">Spielzeit</button>
+      <button data-hsort="recent" class="${sortOn('recent')}">Zuletzt</button>
+      <button data-hsort="size" class="hide-sm ${sortOn('size')}">Größe</button><span class="hide-sm">PC</span><span></span></div>`);
+  }
   observePerf($('#grid'));
 
   const empty = $('#empty');
@@ -381,6 +417,7 @@ function renderSkeleton() {
 
 /* ======================================================================= Detailansicht */
 function openDetail(g) {
+  if (!state.detail) state.returnFocus = document.activeElement;
   state.detail = g.id;
   const d = $('#detail');
   const src = SOURCES[g.source] || SOURCES.manual;
@@ -437,6 +474,9 @@ function closeDetail() {
   hideAnimated($('#detail'));
   state.detail = null;
   closeMenu();
+  const back = state.returnFocus;
+  state.returnFocus = null;
+  if (back && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
 }
 
 /* ======================================================================= Aktionen */
@@ -605,6 +645,17 @@ function bindEvents() {
   });
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
 
+  $('#grid').addEventListener('click', (e) => {
+    const h = e.target.closest('[data-hsort]');
+    if (!h) return;
+    e.stopPropagation();
+    state.sort = h.dataset.hsort; savePref('libSort', state.sort); animateNext = false; render();
+  }, true);
+  $('#view-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-layout]');
+    if (!b) return;
+    savePref('layout', b.dataset.layout); animateNext = true; render(); animateNext = false;
+  });
   $('#lib-sort').onchange = (e) => { state.sort = e.target.value; savePref('libSort', state.sort); animateNext = true; render(); animateNext = false; };
   const size = $('#card-size');
   size.value = loadPref('cardSize', 158);
@@ -777,6 +828,7 @@ async function pumpPerf() {
       for (const a of batch) {
         perfCache[a] = res[a] || { level: 'unknown' };
         document.querySelectorAll(`[data-app="${CSS.escape(a)}"] .perf-pill`).forEach((pill) => { pill.outerHTML = perfPill(perfCache[a]); });
+        document.querySelectorAll(`.lrow[data-app="${CSS.escape(a)}"] .lperf`).forEach((cell) => { cell.innerHTML = perfPill(perfCache[a]); });
         document.querySelectorAll(`.card[data-app="${CSS.escape(a)}"] .art`).forEach((artEl) => {
           if (!artEl.querySelector('.perf-pill')) artEl.insertAdjacentHTML('beforeend', perfPill(perfCache[a]));
         });
@@ -1638,7 +1690,7 @@ function randomGame() {
 }
 
 /* ======================================================================= Navigation mit Pfeiltasten & Controller */
-const NAV_SELECTOR = '.card, .deal, .wide, .nav-item';
+const NAV_SELECTOR = '.card, .lrow, .deal, .wide, .nav-item';
 
 function navTargets() {
   const scope = !$('#deal-modal').hidden || !$('#settings-modal').hidden ? null : state.detail ? $('#detail') : document;
@@ -1651,7 +1703,7 @@ function moveFocus(dir) {
   const items = navTargets();
   if (!items.length) return;
   const cur = document.activeElement && items.includes(document.activeElement) ? document.activeElement : null;
-  if (!cur) { (items.find((el) => el.matches('.card, .deal, .wide')) || items[0]).focus(); return; }
+  if (!cur) { (items.find((el) => el.matches('.card, .lrow, .deal, .wide')) || items[0]).focus(); return; }
   const r0 = cur.getBoundingClientRect();
   const c0 = { x: r0.left + r0.width / 2, y: r0.top + r0.height / 2 };
   let best = null, bestScore = Infinity;
@@ -1748,10 +1800,10 @@ window.lumen = {
     const sig = (g) => [g.name, g.favorite, g.hidden, g.playtime, g.lastPlayed].join('|');
     const sameShape = before.size === state.games.length && state.games.every((g) => before.has(g.id) && sig(before.get(g.id)) === sig(g));
     if (sameShape && state.view !== 'home') {
-      document.querySelectorAll('#grid .card').forEach((card) => {
+      document.querySelectorAll('#grid .card, #grid .lrow').forEach((card) => {
         const g = findGame(card.dataset.id);
         const old = before.get(card.dataset.id);
-        if (g && old && JSON.stringify(g.cover) !== JSON.stringify(old.cover)) card.replaceWith(cardEl(g));
+        if (g && old && JSON.stringify(g.cover) !== JSON.stringify(old.cover)) card.replaceWith(card.classList.contains('lrow') ? rowEl(g) : cardEl(g));
       });
       observePerf($('#grid'));
     } else {

@@ -1,5 +1,9 @@
 # Was ist neu in Lumen
 
+## 2.3.0
+- Listenansicht für die Bibliothek mit Spalten (Spielzeit, zuletzt gespielt, Größe, PC-Check) – Klick auf die Spaltenüberschrift sortiert
+- Nach dem Schließen der Detailansicht bleibt die Auswahl auf dem Spiel (praktisch mit Tastatur/Controller)
+
 ## 2.2.1
 - Battle.net-Spiele starten direkt (nicht nur die Launcher-Seite)
 - Lumen sucht auch bei langer Laufzeit regelmäßig nach Updates
