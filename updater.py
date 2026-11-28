@@ -1,0 +1,198 @@
+"""Updates für Lumen – aus einer ZIP-Datei oder automatisch von GitHub.
+
+Ablauf beim Installieren:
+  1. ZIP prüfen (muss app.py und ui/index.html enthalten)
+  2. Aktuelle Version als Backup sichern (%APPDATA%\\Lumen\\backups)
+  3. Neue Dateien über die alten kopieren (.venv, Logs und deine Daten bleiben unangetastet)
+  4. Falls sich requirements.txt geändert hat: fehlende Pakete nachinstallieren
+  5. Lumen neu starten
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from version import VERSION
+
+APP_DIR = Path(__file__).resolve().parent
+KEEP = {".venv", "einrichtung_log.txt", "dist", "build", "__pycache__", "Lumen.spec"}
+_HEADERS = {"User-Agent": "Lumen-Updater", "Accept": "application/vnd.github+json"}
+
+
+class UpdateError(Exception):
+    pass
+
+
+def is_frozen() -> bool:
+    return getattr(sys, "frozen", False)
+
+
+def parse_version(v: str):
+    nums = re.findall(r"\d+", v or "")
+    return tuple(int(n) for n in nums[:3]) + (0,) * (3 - len(nums[:3]))
+
+
+def _get(url, timeout=20):
+    req = urllib.request.Request(url, headers=_HEADERS)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+# ------------------------------------------------------------------ ZIP prüfen
+def _find_root(folder: Path):
+    """Sucht den Ordner, der app.py + ui/index.html enthält (ZIPs haben oft einen Überordner)."""
+    for candidate in [folder, *[p for p in folder.rglob("app.py")]]:
+        root = candidate if candidate.is_dir() else candidate.parent
+        if (root / "app.py").is_file() and (root / "ui" / "index.html").is_file():
+            return root
+    return None
+
+
+def _read_version(root: Path) -> str:
+    vf = root / "version.py"
+    if vf.is_file():
+        m = re.search(r'VERSION\s*=\s*["\']([^"\']+)', vf.read_text("utf-8", "ignore"))
+        if m:
+            return m.group(1)
+    return "0.0.0"
+
+
+def inspect_zip(zip_path: str) -> dict:
+    """Entpackt die ZIP in einen Temp-Ordner und prüft sie. Liefert Infos für die Rückfrage."""
+    zp = Path(zip_path)
+    if not zp.is_file() or zp.suffix.lower() != ".zip":
+        raise UpdateError("Bitte eine Lumen-ZIP-Datei auswählen.")
+    tmp = Path(tempfile.mkdtemp(prefix="lumen_update_"))
+    try:
+        with zipfile.ZipFile(zp) as z:
+            for member in z.namelist():  # Schutz gegen ../-Pfade
+                target = (tmp / member).resolve()
+                if not str(target).startswith(str(tmp.resolve())):
+                    raise UpdateError("Die ZIP-Datei enthält ungültige Pfade.")
+            z.extractall(tmp)
+    except zipfile.BadZipFile as exc:
+        raise UpdateError("Die ZIP-Datei ist beschädigt.") from exc
+    root = _find_root(tmp)
+    if not root:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise UpdateError("Das ist keine Lumen-ZIP (app.py oder ui/index.html fehlt).")
+    return {"root": str(root), "tmp": str(tmp), "version": _read_version(root), "current": VERSION}
+
+
+# ------------------------------------------------------------------ Installieren
+def _backup(backup_dir: Path):
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    target = backup_dir / f"lumen_{VERSION}_{time.strftime('%Y%m%d_%H%M%S')}"
+    shutil.copytree(APP_DIR, target, ignore=shutil.ignore_patterns(*KEEP))
+    old = sorted(backup_dir.glob("lumen_*"))  # nur die letzten 3 Backups behalten
+    for p in old[:-3]:
+        shutil.rmtree(p, ignore_errors=True)
+    return target
+
+
+def _copy_over(src: Path, dst: Path):
+    for item in src.iterdir():
+        if item.name in KEEP:
+            continue
+        target = dst / item.name
+        if item.is_dir():
+            shutil.copytree(item, target, dirs_exist_ok=True)
+        else:
+            shutil.copy2(item, target)
+
+
+def _install_requirements(old_req: str):
+    req = APP_DIR / "requirements.txt"
+    if not req.is_file() or req.read_text("utf-8", "ignore") == old_req:
+        return
+    python = Path(sys.executable)
+    if python.name.lower() == "pythonw.exe":
+        python = python.with_name("python.exe")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    result = subprocess.run([str(python), "-m", "pip", "install", "-q", "-r", str(req)],
+                            cwd=APP_DIR, capture_output=True, text=True, creationflags=flags)
+    if result.returncode != 0:
+        raise UpdateError("Neue Pakete konnten nicht installiert werden:\n" + (result.stderr or "")[-400:])
+
+
+def install(info: dict, backup_dir: Path) -> dict:
+    if is_frozen():
+        raise UpdateError("Die EXE-Version kann sich nicht selbst aktualisieren. "
+                          "Neue ZIP entpacken und Als_EXE_bauen.bat erneut ausführen.")
+    root, tmp = Path(info["root"]), Path(info["tmp"])
+    if not root.is_dir():
+        raise UpdateError("Update-Dateien nicht mehr vorhanden – bitte erneut auswählen.")
+    old_req = (APP_DIR / "requirements.txt").read_text("utf-8", "ignore") if (APP_DIR / "requirements.txt").is_file() else ""
+    backup = _backup(backup_dir)
+    try:
+        _copy_over(root, APP_DIR)
+        # Windows-Zeilenenden für .bat-Dateien sicherstellen
+        for bat in APP_DIR.glob("*.bat"):
+            data = bat.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            bat.write_bytes(data)
+        _install_requirements(old_req)
+    except Exception as exc:
+        _copy_over(backup, APP_DIR)  # zurückrollen
+        raise UpdateError(f"Update fehlgeschlagen, alte Version wiederhergestellt. ({exc})") from exc
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return {"version": info["version"], "backup": str(backup)}
+
+
+def restart():
+    """Startet Lumen neu (neuer Prozess), der alte beendet sich danach."""
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen([sys.executable, str(APP_DIR / "app.py")], cwd=APP_DIR, creationflags=flags, close_fds=True)
+
+
+# ------------------------------------------------------------------ GitHub
+def check_github(repo: str) -> dict:
+    """repo = 'nutzer/lumen'. Prüft zuerst Releases, sonst den main-Branch."""
+    repo = (repo or "").strip().strip("/")
+    repo = re.sub(r"^https?://github\.com/", "", repo)
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        raise UpdateError("Bitte das GitHub-Repo im Format nutzer/repo angeben.")
+    try:
+        rel = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest"))
+        asset = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")), None)
+        return {
+            "version": (rel.get("tag_name") or "").lstrip("vV"),
+            "url": asset["browser_download_url"] if asset else rel.get("zipball_url"),
+            "notes": (rel.get("body") or "").strip()[:1500],
+            "current": VERSION,
+        }
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise UpdateError(f"GitHub antwortet mit Fehler {exc.code}.") from exc
+    except UpdateError:
+        raise
+    except Exception as exc:
+        raise UpdateError("GitHub ist nicht erreichbar.") from exc
+    for branch in ("main", "master"):
+        try:
+            text = _get(f"https://raw.githubusercontent.com/{repo}/{branch}/version.py").decode("utf-8", "ignore")
+        except Exception:
+            continue
+        m = re.search(r'VERSION\s*=\s*["\']([^"\']+)', text)
+        return {"version": m.group(1) if m else "0.0.0",
+                "url": f"https://codeload.github.com/{repo}/zip/refs/heads/{branch}",
+                "notes": "", "current": VERSION}
+    raise UpdateError("Im Repo wurde weder ein Release noch eine version.py gefunden.")
+
+
+def download(url: str) -> str:
+    data = _get(url, timeout=120)
+    fd, path = tempfile.mkstemp(prefix="lumen_dl_", suffix=".zip")
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data)
+    return path

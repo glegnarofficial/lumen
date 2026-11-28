@@ -1,0 +1,166 @@
+# Lumen – ein Launcher für alle deine Spiele
+
+> Steam, Epic, GOG, Ubisoft und eigene Spiele in einer cleanen Bibliothek – dazu Preisvergleich in Euro, Wunschliste mit Preisalarm, Bewertungen und ein Check, wie gut ein Spiel auf deinem PC läuft.
+
+**Download:** oben auf **Code → Download ZIP**, entpacken, `Lumen_starten.bat` doppelklicken.
+Updates holt sich Lumen danach automatisch von hier (Knopf **Updates** unten links).
+
+
+Lumen sammelt deine installierten Spiele aus **Steam, Epic Games, GOG und Ubisoft Connect** automatisch in einer aufgeräumten Bibliothek. Jede andere `.exe` (z. B. Minecraft, Battle.net- oder EA-Spiele) kannst du per Klick ergänzen.
+
+## Starten
+
+1. **Python installieren** (einmalig): https://www.python.org/downloads/ – beim Installieren den Haken bei **„Add python.exe to PATH“** setzen.
+2. Doppelklick auf **`Lumen_starten.bat`**.
+   Beim ersten Start richtet sich Lumen kurz selbst ein (ca. 30 Sekunden), danach startet es sofort.
+
+Lumen nutzt WebView2 für die Oberfläche. Unter Windows 11 ist das schon installiert, unter Windows 10 meistens auch.
+
+### Als eigene .exe (optional)
+Nach dem ersten Start einmal **`Als_EXE_bauen.bat`** ausführen. Danach liegt eine einzelne `Lumen.exe` im Ordner `dist`, die du überallhin kopieren, an die Taskleiste anheften oder in den Autostart legen kannst.
+
+## Bedienung
+
+| Aktion | So geht's |
+|---|---|
+| Spiel starten | Play-Knopf auf dem Cover, Doppelklick oder in der Detailansicht „Spielen“ |
+| Details öffnen | Cover anklicken |
+| Suchen | Einfach lostippen oder `Strg + K` |
+| Treffer öffnen | `Enter` in der Suche öffnet das erste Ergebnis |
+| Schließen | `Esc` |
+| Mehr Optionen | Rechtsklick auf ein Cover oder „⋯“ in der Detailansicht |
+
+Im Menü kannst du: als Favorit markieren, **eigenes Cover** setzen, umbenennen, den Spielordner öffnen und Spiele ausblenden (z. B. Tools oder Benchmarks).
+
+## Preisvergleich
+
+In der Seitenleiste unter **Shop → Preisvergleich** findest du jedes Spiel zum besten Preis.
+
+**Quellen** (laufen gleichzeitig, Preise in deiner Währung):
+
+| Quelle | Was sie liefert | Key nötig? |
+|---|---|---|
+| Steam | Suche, echte €-Preise, Angebote, Tags | nein |
+| GOG | Katalog, echte €-Preise, Genres | nein |
+| Epic Games | aktuelle und kommende Gratis-Spiele | nein |
+| IsThereAnyDeal | 50+ weitere offizielle Shops (Humble, Fanatical, Gamesplanet, GreenManGaming …) mit echten €-Preisen und Tiefstpreis | ja, kostenlos |
+| CheapShark | weitere Shops, Preise **aus US-Dollar umgerechnet** (mit ≈ markiert) | nein, abschaltbar |
+
+**Außerhalb der Stores** (Bereich „Indie & Gratis“ bzw. „Open Source“ oben im Preisvergleich):
+
+| Quelle | Was sie liefert |
+|---|---|
+| itch.io | Indie-Spiele, viele kostenlos (Preise aus US-$ umgerechnet, ≈) |
+| FreeToGame | Datenbank kostenloser Free-to-Play-PC-Spiele |
+| GamerPower | aktuelle Gratis-Aktionen auf Steam, GOG, itch.io, Ubisoft u. a. (auch in „Gerade gratis“) |
+| GitHub | Open-Source-Spiele mit Sternen, Lizenz und Link zu den Downloads |
+
+Mit dem Umschalter **Alles / Shops / Indie & Gratis / Open Source** legst du fest, wo gesucht wird.
+
+**Suche & Filter:**
+- Live-Suche beim Tippen – oder ganz ohne Suchbegriff nur mit Filtern stöbern
+- **Kostenlos**, **Im Angebot**, Preisgrenzen **bis 5 / 10 / 20 / 30 €**
+- **Tags**: Action, Abenteuer, Rollenspiel, Strategie, Shooter, Simulation, Open World, Survival, Horror, Rennspiel, Sport, Puzzle, Indie, Casual, Koop, Multiplayer (mehrere Tags werden kombiniert)
+- Sortieren nach Relevanz, Preis, Rabatt oder Name
+- „Gerade gratis“-Leiste mit den Epic-Gratisspielen
+- Spiele, die du schon hast, sind markiert; Rechtsklick auf ein Spiel in der Bibliothek → „Preise vergleichen“
+
+Unter der Suche siehst du, welche Quellen geantwortet haben (grün) und welche nicht (rot, mit Grund).
+
+**IsThereAnyDeal-Key (optional, empfohlen):**
+1. Auf https://isthereanydeal.com kostenlos registrieren und eine App anlegen – dort steht dein API-Key (Anleitung: https://docs.isthereanydeal.com).
+2. In Lumen unten links **Einstellungen** öffnen, Key einfügen, Speichern.
+
+Es werden nur offizielle Shops und autorisierte Händler gelistet, keine Graumarkt-Keyshops.
+
+## Bewertungen
+
+Lumen sammelt Bewertungen von **Steam** (Prozent positiver Nutzerreviews), **GOG** und **Metacritic**. Sie stehen als farbiges ★-Abzeichen auf jeder Karte und ausführlich in der Detailansicht.
+Im Preisvergleich filterst du mit **70 %+ / 80 %+ / 90 %+** und sortierst nach **„Beste Bewertung“**.
+
+## Läuft das auf meinem PC?
+
+Lumen erkennt deine Hardware (Grafikkarte inkl. echtem Grafikspeicher, Prozessor, Arbeitsspeicher) und vergleicht sie mit den **Mindest- und empfohlenen Systemanforderungen** des Spiels (von Steam):
+
+| Einschätzung | Bedeutung |
+|---|---|
+| Läuft super | deutlich über „Empfohlen“ – hohe/maximale Details, 60+ FPS in 1080p |
+| Läuft flüssig | „Empfohlen“ erfüllt – hohe Details, ~60 FPS in 1080p |
+| Spielbar | „Minimum“ erfüllt – mittlere/niedrige Details, ~30–60 FPS |
+| Knapp | etwas unter Minimum |
+| Zu schwach | deutlich unter Minimum |
+
+- Abzeichen auf Karten in Bibliothek und Preisvergleich (werden beim Scrollen nachgeladen)
+- Detailansicht mit Balken für Grafikkarte, Prozessor und RAM gegenüber Minimum/Empfohlen
+- Filter **„Läuft auf meinem PC“** im Preisvergleich
+- Wird etwas falsch erkannt (z. B. bei Laptops mit zwei Grafikchips): **Einstellungen → Dein PC** und Modell eintragen
+
+Das ist eine **Schätzung** auf Basis einer eingebauten Leistungstabelle (über 300 Grafikkarten und Prozessoren) – keine Garantie. Funktioniert für Spiele, die es auf Steam gibt.
+
+## Wunschliste
+
+Im Preisvergleich auf das **Herz** bei einem Spiel tippen (oder „Merken“ in der Detailansicht). Unter **Shop → Wunschliste** siehst du:
+
+- aktuellen Bestpreis mit Shop und Rabatt
+- **Preisverlauf** als kleine Kurve und wie viel es seit dem Merken gefallen ist
+- ein Feld für deinen **Wunschpreis** – ist er erreicht, leuchtet das Spiel grün und die Seitenleiste zeigt eine Zahl
+
+Lumen prüft die Preise automatisch alle 6 Stunden (solange es läuft) oder per Knopf „Preise prüfen“ und meldet sich, wenn ein Preis fällt oder dein Wunschpreis erreicht ist.
+
+## Cover
+
+Lumen probiert mehrere Bildquellen nacheinander, bis ein Bild lädt:
+
+1. **Eigenes Cover** (Rechtsklick → „Cover ändern …“)
+2. **Steam-Bildcache auf deinem PC** – für alle installierten Steam-Spiele, funktioniert sogar offline
+3. **Steam-Datenbank** mit den echten aktuellen Bildadressen (auch für ganz neue Spiele)
+4. **GOG-Datenbank** für GOG-Spiele
+5. **SteamGridDB** (optional, kostenloser Key) – riesige Community-Sammlung, findet Cover für fast alles, auch Epic-, Ubisoft- und eigene Spiele. Key holen: https://www.steamgriddb.com/profile/preferences/api → in Lumen unter **Einstellungen** einfügen.
+
+Epic-, Ubisoft- und eigene Spiele sucht Lumen über den Namen in der Steam-Datenbank. Passt nichts, gibt es eine farbige Kachel mit dem Namen.
+
+Falsches oder fehlendes Cover?
+- Rechtsklick → **„Cover neu suchen“**
+- Spiel **umbenennen** auf den offiziellen Namen – dann sucht Lumen damit erneut
+- Oder ein eigenes Bild setzen (Hochformat 2:3, z. B. 600×900)
+
+## Updates
+
+Unten links auf **Updates** klicken:
+
+- **Update aus ZIP installieren …** – die neue `Lumen.zip` auswählen (muss nicht entpackt werden). Lumen legt ein Backup an, ersetzt die Programmdateien, installiert ggf. neue Pakete und startet neu. Deine Bibliothek, Favoriten, Cover und Einstellungen bleiben erhalten. Geht etwas schief, wird automatisch die alte Version wiederhergestellt.
+- **Online nach Updates suchen** – wenn Lumen in einem GitHub-Repository liegt (Repo unter „Automatisch über GitHub aktualisieren“ eintragen, z. B. `nutzer/lumen`). Lumen prüft dann beim Start, ob es ein neueres Release oder eine neuere `version.py` gibt, und zeigt einen grünen Punkt am Update-Knopf.
+
+Backups der letzten drei Versionen liegen in `%APPDATA%\Lumen\backups`.
+Die EXE-Version kann sich nicht selbst aktualisieren – dort die neue ZIP entpacken und `Als_EXE_bauen.bat` erneut ausführen.
+
+## Wenn Lumen nicht startet
+
+Lumen zeigt dann ein Fenster mit der Fehlermeldung und schreibt Details nach `%APPDATA%\Lumen\lumen_fehler.log`. Alternativ `Lumen_Fehlersuche.bat` starten – dort sind alle Meldungen sichtbar. Screenshot oder Logdatei an Claude schicken.
+
+## Wo liegen die Daten?
+
+Favoriten, Spielzeiten, eigene Spiele und Cover liegen in `%APPDATA%\Lumen`. Wenn du den Ordner löschst, fängt Lumen frisch an.
+
+## Gut zu wissen
+
+- Steam-, EA-, Ubisoft- und Battle.net-Spiele brauchen weiterhin ihren Launcher im Hintergrund – Lumen startet ihn automatisch mit. GOG-Spiele starten direkt.
+- „Zuletzt gespielt“ und „x× gestartet“ zählt Lumen selbst, also nur für Starts über Lumen.
+- Nicht automatisch erkannt werden: EA App, Battle.net, Xbox/Game Pass, Amazon Games und Heroic. Diese Spiele einfach über „Spiel hinzufügen“ ergänzen (die `.exe` oder eine Desktop-Verknüpfung auswählen).
+- Beim Gestalten hilft: `ui/index.html` lässt sich auch direkt im Browser öffnen – dann zeigt Lumen Beispieldaten.
+- Debug-Modus mit Entwicklertools: vor dem Start `set LUMEN_DEBUG=1`.
+
+## Aufbau
+
+```
+app.py        Fenster + Schnittstelle zur Oberfläche (pywebview)
+scanners.py   findet Spiele von Steam, Epic, GOG, Ubisoft
+artwork.py    sucht Cover und Hintergrundbilder
+updater.py    Updates aus ZIP oder GitHub
+version.py    aktuelle Versionsnummer
+perf.py       Hardware-Erkennung und Leistungs-Check
+deals.py      Preisvergleich (Steam, GOG, Epic, IsThereAnyDeal, CheapShark)
+ui/           Oberfläche (HTML, CSS, JavaScript)
+```
+
+Einen weiteren Store ergänzt du, indem du in `scanners.py` eine neue `scan_…`-Funktion schreibst und sie zu `SCANNERS` hinzufügst.

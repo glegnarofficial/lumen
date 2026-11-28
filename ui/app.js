@@ -1,0 +1,1428 @@
+'use strict';
+
+/* ======================================================================= Konstanten */
+const SOURCES = {
+  steam:   { label: 'Steam',      color: '#66c0f4' },
+  epic:    { label: 'Epic Games', color: '#d9dbe1' },
+  gog:     { label: 'GOG',        color: '#b57cf0' },
+  ubisoft: { label: 'Ubisoft',    color: '#3d8bff' },
+  manual:  { label: 'Eigene',     color: '#f5a524' },
+};
+
+const ICONS = {
+  grid: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.2A9.6 9.6 0 0 1 12 6c5 0 8.5 4.5 9.5 6-.5.8-1.6 2.2-3.1 3.5M6.6 7.6C4.6 9 3.2 10.9 2.5 12c1 1.5 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12C3.5 10.5 7 6 12 6s8.5 4.5 9.5 6c-1 1.5-4.5 6-9.5 6s-8.5-4.5-9.5-6z"/><circle cx="12" cy="12" r="3"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.9l11.3-7.2a1 1 0 0 0 0-1.8L8.5 3.9A1 1 0 0 0 7 4.8z"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-9 8.5"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1.8l1-12M9 7V4.8h6V7"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  gamepad: '<svg viewBox="0 0 24 24"><path d="M7 8h10a4.5 4.5 0 0 1 4.4 5.4l-.7 3.4a2.4 2.4 0 0 1-4.1 1.1L14.2 16H9.8l-2.4 1.9a2.4 2.4 0 0 1-4.1-1.1l-.7-3.4A4.5 4.5 0 0 1 7 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01"/></svg>',
+  cpu: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx=".8"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg>',
+  star2: '<svg viewBox="0 0 24 24"><path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg>',
+  code: '<svg viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></svg>',
+  globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>',
+  gift: '<svg viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12M12 8v12.5M12 8C10.5 5 7 4.5 7 6.5S10 8 12 8zm0 0c1.5-3 5-3.5 5-1.5S14 8 12 8z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/><circle cx="12" cy="12" r="6.6"/></svg>',
+  tag: '<svg viewBox="0 0 24 24"><path d="M3.5 12.6V4.8a1.3 1.3 0 0 1 1.3-1.3h7.8l8 8a1.8 1.8 0 0 1 0 2.6l-6.6 6.6a1.8 1.8 0 0 1-2.6 0z"/><circle cx="8.3" cy="8.3" r="1.5"/></svg>',
+  external: '<svg viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18V7a1.5 1.5 0 0 1 1.5-1.5h4"/></svg>',
+  alert: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 16h.01"/></svg>',
+};
+
+const icon = (name) => `<span data-icon="${name}">${ICONS[name] || ''}</span>`;
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+const byName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true });
+
+function hydrateIcons(root = document) {
+  root.querySelectorAll('[data-icon]').forEach((el) => {
+    if (!el.firstChild) el.innerHTML = ICONS[el.dataset.icon] || '';
+  });
+}
+
+function timeAgo(ts) {
+  if (!ts) return 'Noch nie gespielt';
+  const s = Date.now() / 1000 - ts;
+  if (s < 60) return 'Gerade eben';
+  if (s < 3600) return `Vor ${Math.floor(s / 60)} Min.`;
+  if (s < 86400) return `Vor ${Math.floor(s / 3600)} Std.`;
+  const d = Math.floor(s / 86400);
+  if (d === 1) return 'Gestern';
+  if (d < 30) return `Vor ${d} Tagen`;
+  return new Date(ts * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/* ======================================================================= Animationen */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let animateNext = true;  // nur bei Ansichts-/Filterwechsel animieren, nicht bei Hintergrund-Updates
+
+function fillGrid(container, children) {
+  container.classList.remove('anim-in');
+  children.forEach((c, i) => c.style.setProperty('--i', Math.min(i, 18)));
+  container.replaceChildren(...children);
+  if (animateNext && !reduceMotion) { void container.offsetWidth; container.classList.add('anim-in'); }
+}
+
+function viewTransition() {
+  animateNext = true;
+  if (reduceMotion) return;
+  $('#content').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+
+function hideAnimated(el, done) {
+  if (el.hidden) return;
+  if (reduceMotion) { el.hidden = true; done && done(); return; }
+  el.classList.add('closing');
+  setTimeout(() => { el.hidden = true; el.classList.remove('closing'); done && done(); }, 190);
+}
+
+function pop(el) {
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+
+/* ======================================================================= Backend-Brücke */
+let backend = null;
+let booted = false;
+const api = (name, ...args) => (backend ? backend[name](...args) : Mock[name](...args));
+
+/* ======================================================================= Zustand */
+const state = { games: [], view: 'all', query: '', sort: 'name', detail: null,
+  shop: { mode: 'top', query: '', data: null, loading: false, error: null, loaded: false }, settings: null };
+const wish = { keys: new Set(), items: [], loaded: false, checking: false };
+const findGame = (id) => state.games.find((g) => g.id === id);
+const replaceGame = (g) => {
+  if (!g) return;
+  const i = state.games.findIndex((x) => x.id === g.id);
+  if (i >= 0) state.games[i] = g; else state.games.push(g);
+};
+
+/* ======================================================================= Artwork */
+function tileFor(name, extra = '') {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const hue = h % 360;
+  const el = document.createElement('div');
+  el.className = 'tile ' + extra;
+  el.style.setProperty('--h', hue);
+  el.style.setProperty('--h2', (hue + 50) % 360);
+  const initial = (name.match(/[A-Za-z0-9ÄÖÜäöü]/) || ['?'])[0].toUpperCase();
+  el.innerHTML = `<span class="initial">${esc(initial)}</span><span class="name">${esc(name)}</span>`;
+  return el;
+}
+
+/** Lädt die erste erreichbare URL aus der Liste; ohne Treffer bleibt die Kachel sichtbar. */
+function loadArt(img, urls, onFail) {
+  let i = 0;
+  const next = () => {
+    if (i >= urls.length) { img.remove(); onFail && onFail(); return; }
+    img.src = urls[i++];
+  };
+  img.onerror = next;
+  img.onload = () => {
+    if (img.naturalWidth < 40) return next(); // leere Platzhalterbilder überspringen
+    img.classList.add('loaded');
+  };
+  next();
+}
+
+function artBox(g, urls, cls) {
+  const box = document.createElement('div');
+  box.className = cls;
+  box.appendChild(tileFor(g.name));
+  if (urls.length) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.decoding = 'async';
+    img.loading = 'lazy';
+    box.appendChild(img);
+    loadArt(img, urls);
+  }
+  return box;
+}
+
+/* ======================================================================= Filter */
+function visibleGames() {
+  let list = state.games.filter((g) => (state.view === 'hidden' ? g.hidden : !g.hidden));
+  if (state.view === 'favorites') list = list.filter((g) => g.favorite);
+  if (state.view === 'recent') list = list.filter((g) => g.lastPlayed);
+  if (SOURCES[state.view]) list = list.filter((g) => g.source === state.view);
+  const q = norm(state.query);
+  if (q) list = list.filter((g) => norm(g.name).includes(q) || norm(SOURCES[g.source]?.label).startsWith(q));
+  const sortRecent = state.view === 'recent' || state.sort === 'recent';
+  return list.sort(sortRecent ? (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || byName(a, b) : byName);
+}
+
+/* ======================================================================= Rendering */
+const VIEW_TITLES = { all: 'Alle Spiele', favorites: 'Favoriten', recent: 'Zuletzt gespielt', hidden: 'Ausgeblendet' };
+
+function renderNav() {
+  const vis = state.games.filter((g) => !g.hidden);
+  const item = (id, label, lead, n) => `
+    <button class="nav-item ${state.view === id ? 'on' : ''}" data-view="${id}" title="${esc(label)}">
+      ${lead}<span class="label">${esc(label)}</span><span class="n">${n}</span>
+    </button>`;
+  let html = `<div class="nav-group"><div class="nav-label">Bibliothek</div>
+    ${item('all', 'Alle Spiele', icon('grid'), vis.length)}
+    ${item('favorites', 'Favoriten', icon('star'), vis.filter((g) => g.favorite).length)}
+    ${item('recent', 'Zuletzt gespielt', icon('clock'), vis.filter((g) => g.lastPlayed).length)}
+  </div>`;
+  const stores = Object.entries(SOURCES)
+    .map(([id, s]) => [id, s, vis.filter((g) => g.source === id).length])
+    .filter(([, , n]) => n > 0);
+  if (stores.length) {
+    html += `<div class="nav-group"><div class="nav-label">Stores</div>
+      ${stores.map(([id, s, n]) => item(id, s.label, `<span class="dot" style="--c:${s.color}"></span>`, n)).join('')}
+    </div>`;
+  }
+  const hits = wish.items.filter((w) => w.hit).length;
+  html += `<div class="nav-group"><div class="nav-label">Shop</div>${item('shop', 'Preisvergleich', icon('tag'), '')}${item('wishlist', 'Wunschliste', icon('heart'), hits ? `<span class="hit-badge">${hits}</span>` : (wish.keys.size || ''))}</div>`;
+  const hidden = state.games.filter((g) => g.hidden).length;
+  if (hidden) html += `<div class="nav-group">${item('hidden', 'Ausgeblendet', icon('eyeOff'), hidden)}</div>`;
+  $('#nav').innerHTML = html;
+  movePill();
+}
+
+function movePill() {
+  const pill = $('#nav-pill');
+  const on = $('.nav-item.on');
+  if (!on) { pill.style.opacity = 0; return; }
+  const top = on.getBoundingClientRect().top - $('.sidebar').getBoundingClientRect().top + $('.sidebar').scrollTop;
+  pill.style.opacity = 1;
+  pill.style.height = on.offsetHeight + 'px';
+  pill.style.transform = `translateY(${top}px)`;
+}
+
+function cardEl(g) {
+  const src = SOURCES[g.source] || SOURCES.manual;
+  const el = document.createElement('button');
+  el.className = 'card';
+  el.dataset.id = g.id;
+  const art = artBox(g, g.cover, 'art');
+  if (g.favorite) art.insertAdjacentHTML('beforeend', `<span class="fav-mark">${icon('star')}</span>`);
+  art.insertAdjacentHTML('beforeend', `<span class="fab" data-play="${esc(g.id)}" title="Spielen">${icon('play')}</span>`);
+  el.appendChild(art);
+  if (g.appid) el.dataset.app = g.appid;
+  el.insertAdjacentHTML('beforeend', `<div class="meta"><span class="t">${esc(g.name)}</span><span class="s" style="--c:${src.color}">${esc(src.label)}${g.appid ? perfPill(perfCache[g.appid]) : ''}</span></div>`);
+  return el;
+}
+
+function wideEl(g) {
+  const el = document.createElement('button');
+  el.className = 'wide';
+  el.dataset.id = g.id;
+  el.appendChild(tileFor(g.name));
+  const urls = g.hero.length ? g.hero : g.cover;
+  if (urls.length) {
+    const img = document.createElement('img');
+    img.alt = '';
+    el.appendChild(img);
+    loadArt(img, urls);
+  }
+  el.insertAdjacentHTML('beforeend', `
+    <div class="wide-info"><b>${esc(g.name)}</b><span>${esc(timeAgo(g.lastPlayed))}</span></div>
+    <span class="fab" data-play="${esc(g.id)}" title="Spielen">${icon('play')}</span>`);
+  return el;
+}
+
+function render() {
+  renderNav();
+  const inShop = state.view === 'shop';
+  const inWish = state.view === 'wishlist';
+  $('#shop').hidden = !inShop;
+  $('#wishlist').hidden = !inWish;
+  $('#library').hidden = inShop || inWish;
+  $('.titlebar .search').style.visibility = inShop || inWish ? 'hidden' : '';
+  if (inShop) { $('#continue').hidden = true; renderShop(); return; }
+  if (inWish) { $('#continue').hidden = true; renderWishlist(); return; }
+  const list = visibleGames();
+
+  const recent = state.games.filter((g) => g.lastPlayed && !g.hidden).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 4);
+  const showContinue = state.view === 'all' && !state.query && recent.length > 0;
+  $('#continue').hidden = !showContinue;
+  if (showContinue) fillGrid($('#continue-row'), recent.map(wideEl));
+
+  $('#grid-title').textContent = state.query ? `Ergebnisse für „${state.query}“` : (VIEW_TITLES[state.view] || SOURCES[state.view]?.label || '');
+  $('#grid-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}` : '';
+  $('#sort').hidden = state.view === 'recent';
+  $('#sort').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.sort === state.sort));
+  fillGrid($('#grid'), list.map(cardEl));
+  observePerf($('#grid'));
+
+  const empty = $('#empty');
+  empty.hidden = list.length > 0;
+  if (!list.length) {
+    if (state.query) { $('#empty-title').textContent = 'Keine Treffer'; $('#empty-text').textContent = 'Kein Spiel passt zu deiner Suche. Probier einen anderen Begriff.'; }
+    else if (!state.games.length) { $('#empty-title').textContent = 'Noch keine Spiele gefunden'; $('#empty-text').textContent = 'Lumen sucht automatisch nach Steam-, Epic-, GOG- und Ubisoft-Spielen. Über „Spiel hinzufügen“ kannst du jede beliebige .exe ergänzen.'; }
+    else if (state.view === 'favorites') { $('#empty-title').textContent = 'Noch keine Favoriten'; $('#empty-text').textContent = 'Öffne ein Spiel und tippe auf den Stern, damit es hier landet.'; }
+    else { $('#empty-title').textContent = 'Hier ist noch nichts'; $('#empty-text').textContent = 'Starte ein Spiel, dann taucht es hier auf.'; }
+  }
+}
+
+function renderSkeleton() {
+  $('#continue').hidden = true;
+  $('#grid').innerHTML = Array.from({ length: 14 }, () => '<div class="card skeleton"><div class="art"></div><div class="meta"><span class="t"></span></div></div>').join('');
+}
+
+/* ======================================================================= Detailansicht */
+function openDetail(g) {
+  state.detail = g.id;
+  const d = $('#detail');
+  const src = SOURCES[g.source] || SOURCES.manual;
+
+  const bg = $('.detail-bg');
+  bg.innerHTML = '<img id="d-hero" alt="">';
+  const hero = $('#d-hero');
+  bg.classList.toggle('blur', !g.hero.length || g.custom);
+  bg.prepend(tileFor(g.name));
+  if (g.hero.length || g.cover.length) loadArt(hero, g.hero.length ? g.hero : g.cover);
+
+  $('#d-cover').replaceChildren(artBox(g, g.cover, 'detail-cover-inner'));
+
+  const badge = $('#d-source');
+  badge.textContent = src.label;
+  badge.style.setProperty('--c', src.color);
+  $('#d-title').textContent = g.name;
+  updateDetailMeta(g);
+  const extra = $('#d-extra');
+  extra.innerHTML = '';
+  if (g.appid) {
+    extra.innerHTML = '<div class="perf-panel loading compact"><div class="spinner"></div>Prüfe Leistung auf deinem PC …</div>';
+    api('perf_detail', g.appid).then((r) => {
+      if (state.detail !== g.id) return;
+      const ratings = [r.rating, r.metacritic ? { pct: r.metacritic, source: 'Metacritic', count: 0 } : null].filter(Boolean);
+      extra.innerHTML = `<div class="ratings">${ratingsBlock(ratings)}</div>${r.perf ? perfPanel(r.perf, r.system) : ''}`;
+      hydrateIcons(extra);
+      if (r.perf) perfCache[g.appid] = { level: r.perf.level, title: r.perf.title };
+    }).catch(() => { extra.innerHTML = ''; });
+  }
+  d.hidden = false;
+  $('#d-play').focus({ preventScroll: true });
+}
+
+function updateDetailMeta(g) {
+  $('#d-meta').innerHTML = `
+    <span>${icon('clock')}${esc(timeAgo(g.lastPlayed))}</span>
+    <span>${icon('gamepad')}${g.playCount ? `${g.playCount}× gestartet` : 'Noch nicht gestartet'}</span>
+    ${g.installDir ? `<span title="${esc(g.installDir)}">${icon('folder')}${esc(g.installDir.length > 46 ? '…' + g.installDir.slice(-45) : g.installDir)}</span>` : ''}`;
+  $('#d-fav').classList.toggle('on', g.favorite);
+}
+
+function closeDetail() {
+  if ($('#d-title').isContentEditable) finishRename(false);
+  hideAnimated($('#detail'));
+  state.detail = null;
+  closeMenu();
+}
+
+/* ======================================================================= Aktionen */
+async function launch(id) {
+  const g = findGame(id);
+  if (!g) return;
+  toast(`${g.name} wird gestartet …`, 'play');
+  const r = await api('launch', id);
+  if (!r || !r.ok) { toast(`Start fehlgeschlagen: ${r?.error || 'Unbekannter Fehler'}`, 'alert', true); return; }
+  g.lastPlayed = r.lastPlayed;
+  g.playCount = r.playCount;
+  render();
+  if (state.detail === id) updateDetailMeta(g);
+}
+
+async function toggleFavorite(id) {
+  const g = findGame(id);
+  g.favorite = await api('toggle_favorite', id);
+  render();
+  if (state.detail === id) updateDetailMeta(g);
+}
+
+function startRename() {
+  const t = $('#d-title');
+  t.contentEditable = 'true';
+  t.focus();
+  document.getSelection().selectAllChildren(t);
+}
+
+async function finishRename(save = true) {
+  const t = $('#d-title');
+  t.contentEditable = 'false';
+  const g = findGame(state.detail);
+  if (!g) return;
+  const name = t.textContent.trim();
+  if (!save || !name || name === g.name) { t.textContent = g.name; return; }
+  replaceGame(await api('rename_game', g.id, name));
+  render();
+  toast('Umbenannt', 'edit');
+}
+
+async function changeCover(id) {
+  const g = await api('set_cover', id);
+  if (!g) return;
+  replaceGame(g); render();
+  if (state.detail === id) openDetail(g);
+}
+
+async function refindArt(id) {
+  await api('refind_art', id);
+  toast('Suche nach Cover … das kann einen Moment dauern', 'image');
+}
+
+async function resetCover(id) {
+  const g = await api('reset_cover', id);
+  replaceGame(g); render();
+  if (state.detail === id) openDetail(g);
+}
+
+async function hideGame(id, hidden) {
+  const g = findGame(id);
+  g.hidden = await api('set_hidden', id, hidden);
+  if (state.detail === id) closeDetail();
+  render();
+  toast(hidden ? `${g.name} ausgeblendet` : `${g.name} wieder sichtbar`, hidden ? 'eyeOff' : 'eye');
+}
+
+async function removeGame(id) {
+  const g = findGame(id);
+  await api('remove_game', id);
+  state.games = state.games.filter((x) => x.id !== id);
+  if (state.detail === id) closeDetail();
+  render();
+  toast(`${g.name} entfernt`, 'trash');
+}
+
+async function addGame() {
+  const g = await api('add_game');
+  if (!g) return;
+  replaceGame(g); render();
+  toast(`${g.name} hinzugefügt`, 'plus');
+  openDetail(g);
+}
+
+async function rescan() {
+  const btn = $('#btn-rescan');
+  btn.classList.add('spin');
+  const res = await api('rescan');
+  state.games = res.games;
+  btn.classList.remove('spin');
+  render();
+  toast(`${state.games.length} Spiele gefunden`, 'refresh');
+}
+
+async function openFolder(id) {
+  const r = await api('open_folder', id);
+  if (!r.ok) toast(r.error, 'alert', true);
+}
+
+/* ======================================================================= Menü */
+function openMenu(g, x, y) {
+  const m = $('#menu');
+  const items = [
+    ['play', 'Spielen', () => launch(g.id)],
+    [g.favorite ? 'star' : 'star', g.favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten', () => toggleFavorite(g.id)],
+    '-',
+    ['tag', 'Preise vergleichen', () => goShop(g.name)],
+    ['image', 'Cover ändern …', () => changeCover(g.id)],
+    ...(g.custom ? [['undo', 'Original-Cover', () => resetCover(g.id)]] : [['refresh', 'Cover neu suchen', () => refindArt(g.id)]]),
+    ['edit', 'Umbenennen', () => { if (state.detail !== g.id) openDetail(g); startRename(); }],
+    ...(g.installDir ? [['folder', 'Ordner öffnen', () => openFolder(g.id)]] : []),
+    '-',
+    g.hidden ? ['eye', 'Wieder einblenden', () => hideGame(g.id, false)] : ['eyeOff', 'Ausblenden', () => hideGame(g.id, true)],
+    ...(g.manual ? [['trash', 'Aus Lumen entfernen', () => removeGame(g.id), 'danger']] : []),
+  ];
+  m.innerHTML = '';
+  for (const it of items) {
+    if (it === '-') { m.insertAdjacentHTML('beforeend', '<hr>'); continue; }
+    const [ic, label, fn, cls] = it;
+    const b = document.createElement('button');
+    if (cls) b.className = cls;
+    b.innerHTML = `${icon(ic)}<span>${esc(label)}</span>`;
+    b.onclick = () => { closeMenu(); fn(); };
+    m.appendChild(b);
+  }
+  m.hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 10) + 'px';
+  m.style.top = Math.min(y, innerHeight - r.height - 10) + 'px';
+}
+function closeMenu() { $('#menu').hidden = true; }
+
+/* ======================================================================= Toasts */
+function toast(text, ic = 'play', error = false) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (error ? ' error' : '');
+  el.innerHTML = `${icon(ic)}<span>${esc(text)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 2600);
+}
+
+/* ======================================================================= Events */
+function bindEvents() {
+  $('#nav').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    if (state.view === b.dataset.view) return;
+    state.view = b.dataset.view;
+    $('#content').scrollTo({ top: 0 });
+    viewTransition();
+    render();
+    animateNext = false;
+  });
+
+  const onCardClick = (e) => {
+    const play = e.target.closest('[data-play]');
+    if (play) { e.stopPropagation(); launch(play.dataset.play); return; }
+    const c = e.target.closest('[data-id]');
+    if (c) openDetail(findGame(c.dataset.id));
+  };
+  $('#grid').addEventListener('click', onCardClick);
+  $('#continue-row').addEventListener('click', onCardClick);
+  $('#grid').addEventListener('dblclick', (e) => { const c = e.target.closest('[data-id]'); if (c && !e.target.closest('[data-play]')) { closeDetail(); launch(c.dataset.id); } });
+  document.addEventListener('contextmenu', (e) => {
+    const c = e.target.closest('[data-id]');
+    e.preventDefault();
+    if (c) openMenu(findGame(c.dataset.id), e.clientX, e.clientY);
+  });
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
+
+  $('#sort').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sort]');
+    if (b) { state.sort = b.dataset.sort; render(); }
+  });
+
+  const search = $('#search');
+  search.addEventListener('input', () => { state.query = search.value.trim(); render(); });
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const first = visibleGames()[0]; if (first) openDetail(first); }
+    if (e.key === 'Escape') { search.value = ''; state.query = ''; render(); search.blur(); }
+  });
+
+  $('#btn-add').onclick = addGame;
+  $('#btn-settings').onclick = openSettings;
+  $('#settings-form').addEventListener('submit', (e) => { e.preventDefault(); saveSettings(); });
+  $('#set-howto').onclick = () => api('open_url', 'https://docs.isthereanydeal.com/');
+  $('#sys-redetect').onclick = async () => {
+    $('#sys-box').innerHTML = '<div class="loading-row" style="padding:12px"><div class="spinner"></div>Erkenne Hardware …</div>';
+    state.system = await api('system_redetect'); renderSystemBox();
+    for (const k in perfCache) delete perfCache[k];
+  };
+  $('#set-sgdb-howto').onclick = () => api('open_url', 'https://www.steamgriddb.com/profile/preferences/api');
+  document.querySelectorAll('.modal').forEach((m) => m.addEventListener('mousedown', (e) => {
+    if (e.target === m || e.target.closest('[data-close]')) closeModal(m);
+  }));
+  bindShopEvents();
+  bindUpdateEvents();
+  bindWishEvents();
+  window.addEventListener('resize', () => { movePill(); moveScopeThumb(); });
+  $('#btn-rescan').onclick = rescan;
+  document.querySelectorAll('[data-win]').forEach((b) => (b.onclick = () => api(b.dataset.win)));
+
+  $('#d-close').onclick = closeDetail;
+  $('#d-play').onclick = () => launch(state.detail);
+  $('#d-fav').onclick = () => toggleFavorite(state.detail);
+  $('#d-more').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(findGame(state.detail), r.left, r.bottom + 8); };
+  $('#detail').addEventListener('mousedown', (e) => { if (e.target.classList.contains('detail-shade')) closeDetail(); });
+  $('#detail').addEventListener('click', (e) => { if (e.target.closest('[data-open-settings]')) openSettings(); });
+  $('#d-title').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finishRename(true); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishRename(false); }
+  });
+  $('#d-title').addEventListener('blur', () => { if ($('#d-title').isContentEditable) finishRename(true); });
+
+  document.addEventListener('keydown', (e) => {
+    const typing = e.target.matches('input, [contenteditable="true"]');
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f')) { e.preventDefault(); search.focus(); search.select(); return; }
+    if (e.key === 'Escape') {
+      const modal = [...document.querySelectorAll('.modal')].find((m) => !m.hidden);
+      if (!$('#menu').hidden) closeMenu(); else if (modal) closeModal(modal); else if (state.detail) closeDetail();
+      return;
+    }
+    if (typing || e.target.matches('select')) return;
+    if (state.view === 'shop' && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && /\S/.test(e.key)) { $('#shop-q').focus(); return; }
+    if (state.detail && e.key === 'Enter' && document.activeElement === document.body) { launch(state.detail); return; }
+    if (!state.detail && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && /\S/.test(e.key)) search.focus();
+  });
+}
+
+/* ======================================================================= Bewertungen & Leistung */
+const perfCache = {};
+const PERF_COLORS = { great: '#3ddc84', good: '#3ddc84', ok: '#f5c26b', low: '#ff9f5a', no: '#ff6b70', unknown: '#5c6174' };
+const PERF_SHORT = { great: 'Läuft super', good: 'Läuft flüssig', ok: 'Spielbar', low: 'Knapp', no: 'Zu schwach', unknown: '?' };
+const ratingColor = (p) => p >= 80 ? '#3ddc84' : p >= 70 ? '#a3e635' : p >= 40 ? '#f5c26b' : '#ff6b70';
+
+function ratingPill(r) {
+  if (!r) return '';
+  return `<span class="rate-pill" style="--c:${ratingColor(r.pct)}" title="${esc(r.desc)} · ${r.count ? r.count.toLocaleString('de-DE') + ' Bewertungen' : r.source}">${icon('star2')}${r.pct} %</span>`;
+}
+
+function perfPill(p) {
+  if (!p) return '<span class="perf-pill loading"><span class="pd"></span>PC-Check</span>';
+  if (p.level === 'unknown') return '';
+  return `<span class="perf-pill" style="--c:${PERF_COLORS[p.level]}" title="${esc(p.title)} (Schätzung für deinen PC)"><span class="pd"></span>${PERF_SHORT[p.level]}</span>`;
+}
+
+const perfQueue = new Set();
+let perfBusy = false;
+let perfObserver = null;
+
+function observePerf(container) {
+  if (!perfObserver) {
+    perfObserver = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (!en.isIntersecting) continue;
+        const app = en.target.dataset.app;
+        perfObserver.unobserve(en.target);
+        if (app && !perfCache[app]) { perfQueue.add(app); }
+      }
+      pumpPerf();
+    }, { rootMargin: '200px' });
+  }
+  container.querySelectorAll('[data-app]').forEach((el) => { if (!perfCache[el.dataset.app]) perfObserver.observe(el); });
+}
+
+async function pumpPerf() {
+  if (perfBusy || !perfQueue.size) return;
+  perfBusy = true;
+  try {
+    while (perfQueue.size) {
+      const batch = [...perfQueue].slice(0, 6);
+      batch.forEach((a) => perfQueue.delete(a));
+      const res = await api('perf_batch', batch).catch(() => ({}));
+      for (const a of batch) {
+        perfCache[a] = res[a] || { level: 'unknown' };
+        document.querySelectorAll(`[data-app="${CSS.escape(a)}"] .perf-pill`).forEach((pill) => { pill.outerHTML = perfPill(perfCache[a]); });
+        if (res[a]?.rating) document.querySelectorAll(`.deal[data-app="${CSS.escape(a)}"] .deal-tags-sm`).forEach((t) => {
+          if (!t.querySelector('.rate-pill')) t.insertAdjacentHTML('afterbegin', ratingPill(res[a].rating));
+        });
+      }
+      if (shop.perfFilter && state.view === 'shop') applyPerfFilter(shop.data?.results || []);
+    }
+  } finally { perfBusy = false; }
+}
+
+function applyPerfFilter(results) {
+  const ok = new Set(['great', 'good', 'ok']);
+  let pending = 0, shown = 0;
+  document.querySelectorAll('#deal-grid .deal').forEach((card) => {
+    const app = card.dataset.app;
+    if (!app) { card.hidden = true; return; }
+    const p = perfCache[app];
+    if (!p) { pending++; perfQueue.add(app); card.hidden = true; return; }
+    card.hidden = !ok.has(p.level);
+    if (!card.hidden) shown++;
+  });
+  $('#shop-count').textContent = pending ? `Prüfe Leistung … ${shown} passend, ${pending} offen` : `${shown} laufen auf deinem PC`;
+  if (pending) pumpPerf();
+  void results;
+}
+
+function perfPanel(p, system) {
+  if (!p) return '';
+  const sysLine = system ? `${esc(system.gpu || 'Grafikkarte unbekannt')} · ${esc(system.cpu || 'CPU unbekannt')} · ${system.ram_gb ? system.ram_gb + ' GB RAM' : 'RAM ?'}` : '';
+  const rows = p.parts.map((part) => {
+    const unit = part.key === 'ram' ? ' GB' : '';
+    const max = Math.max(part.mine || 0, part.rec || 0, part.min || 0) * 1.15 || 1;
+    const pct = (v) => Math.min(100, (v / max) * 100).toFixed(1);
+    const reqText = [part.min_text ? `Min: ${part.min_text}` : '', part.rec_text ? `Empf.: ${part.rec_text}` : ''].filter(Boolean).join('  ·  ');
+    return `<div class="perf-row">
+      <span class="pl">${esc(part.label)}</span>
+      <div class="pbar" style="--c:${PERF_COLORS[part.level || 'unknown']}">
+        ${part.mine ? `<span class="pfill" style="--w:${pct(part.mine)}%"></span>` : '<span class="pnone">unbekannt</span>'}
+        ${part.min ? `<span class="ptick" style="left:${pct(part.min)}%" data-l="Min"></span>` : ''}
+        ${part.rec ? `<span class="ptick rec" style="left:${pct(part.rec)}%" data-l="Empf."></span>` : ''}
+      </div>
+      <span class="pv">${part.level ? PERF_SHORT[part.level] : '–'}</span>
+      ${reqText ? `<span class="preq">${esc(reqText)}${unit && part.mine ? ` · Du: ${part.mine}${unit}` : ''}</span>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="perf-panel" style="--c:${PERF_COLORS[p.level]}">
+    <div class="perf-head"><span class="perf-dot"></span><div><b>${esc(p.title)}</b><span>${esc(p.text)}</span></div><span class="perf-est">Schätzung</span></div>
+    ${p.level !== 'unknown' || p.parts.some((x) => x.min || x.rec) ? `<div class="perf-rows">${rows}<div class="perf-legend"><span><i></i>Mindestanforderung</span><span><i class="rec"></i>Empfohlen</span><span>Balken = dein PC</span></div></div>` : ''}
+    <div class="perf-sys">${icon('cpu')}<span>Dein PC: ${sysLine}</span><button type="button" class="link-btn" data-open-settings>Ändern</button>${p.storage ? `<span class="perf-storage">Speicher: ${esc(p.storage)}</span>` : ''}</div>
+  </div>`;
+}
+
+function ratingsBlock(list) {
+  if (!list || !list.length) return '';
+  return list.map((r) => `<span class="rating-chip" style="--c:${ratingColor(r.pct)}"><b>${r.source === 'Metacritic' ? r.pct : r.pct + ' %'}</b><span>${esc(r.source)}${r.source !== 'Metacritic' ? ` · ${esc(r.desc)}` : ''}${r.count ? ` · ${r.count.toLocaleString('de-DE')}` : ''}</span></span>`).join('');
+}
+
+/* ======================================================================= Preisvergleich */
+const CURRENCY_SIGN = { EUR: '€', CHF: 'CHF', GBP: '£', USD: '$' };
+const SOURCE_NAMES = [['steam', 'Steam'], ['gog', 'GOG'], ['epic', 'Epic'], ['itad', 'IsThereAnyDeal'], ['cheapshark', 'CheapShark'],
+  ['itch', 'itch.io'], ['freetogame', 'FreeToGame'], ['gamerpower', 'GamerPower'], ['github', 'GitHub']];
+const SCOPE_SOURCES = { all: null, shops: ['steam', 'gog', 'epic', 'itad', 'cheapshark'], indie: ['itch', 'freetogame', 'gamerpower', 'epic'], opensource: ['github'] };
+const STATUS_NAME = { steam: 'Steam', gog: 'GOG', epic: 'Epic', itad: 'IsThereAnyDeal', cheapshark: 'CheapShark' };
+const shop = {
+  f: { query: '', price: 'any', sale: false, tags: [], sort: 'relevance', scope: 'all', rating: 0 },
+  perfFilter: false,
+  data: null, loading: false, error: null, started: false, token: 0, status: {}, tags: [], free: null,
+};
+const fmtCache = {};
+function fmtPrice(v, cur) {
+  if (v === null || v === undefined) return '–';
+  if (v === 0) return 'Gratis';
+  cur = cur || 'EUR';
+  fmtCache[cur] ||= new Intl.NumberFormat('de-DE', { style: 'currency', currency: cur });
+  return fmtCache[cur].format(v);
+}
+const fmtStars = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',') + 'k' : String(n);
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : '';
+const tagLabel = (k) => (shop.tags.find((t) => t.key === k) || {}).label || k;
+const isDefault = () => !shop.f.query && shop.f.price === 'any' && !shop.f.sale && !shop.f.tags.length && shop.f.scope === 'all' && !shop.f.rating && !shop.perfFilter;
+function ownedSet() { return new Set(state.games.map((g) => norm(g.name))); }
+
+async function ensureSettings() {
+  if (!state.settings) state.settings = await api('get_settings');
+  return state.settings;
+}
+
+function goShop(query) {
+  state.view = 'shop';
+  closeDetail();
+  if (query) { shop.f = { query, price: 'any', sale: false, tags: [], sort: 'relevance', scope: 'all', rating: 0 }; shop.perfFilter = false; $('#shop-q').value = query; }
+  render();
+  if (query) runSearch();
+}
+
+async function startShop() {
+  shop.started = true;
+  loadSystem().then(renderSources);
+  const [settings, tags] = await Promise.all([ensureSettings(), api('deals_tags')]);
+  shop.tags = tags || [];
+  renderFilters();
+  renderSources();
+  loadFree();
+  runSearch();
+}
+
+async function loadFree() {
+  const res = await api('deals_free').catch(() => null);
+  shop.free = res && res.ok ? res : null;
+  shop.status.epic = res && res.ok ? { ok: true } : { ok: false, error: res?.error || 'Fehler' };
+  renderSources();
+  renderShop();
+}
+
+let searchTimer = null;
+function queueSearch(delay = 420) { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, delay); }
+
+async function runSearch() {
+  clearTimeout(searchTimer);
+  animateNext = true;
+  shop.loading = true; shop.error = null;
+  renderShop();
+  const token = ++shop.token;
+  const res = await api('deals_search', { ...shop.f }).catch((err) => ({ ok: false, error: String(err) }));
+  if (token !== shop.token) return; // veraltete Antwort
+  shop.loading = false;
+  if (res.ok) {
+    shop.data = res;
+    for (const s of res.sources || []) {
+      const key = { IsThereAnyDeal: 'itad', 'itch.io': 'itch' }[s.name] || s.name.toLowerCase();
+      shop.status[key] = s;
+    }
+    if (!(res.sources || []).some((s) => s.ok)) shop.error = 'Keine Quelle hat geantwortet. Bist du online?';
+  } else { shop.data = null; shop.error = res.error; }
+  renderSources();
+  renderShop();
+  animateNext = false;
+}
+
+function moveScopeThumb() {
+  const on = $('#scope .on');
+  const thumb = $('#scope-thumb');
+  if (!on || !on.offsetWidth) return;
+  thumb.style.width = on.offsetWidth + 'px';
+  thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+
+function renderFilters() {
+  const sign = CURRENCY_SIGN[state.settings?.currency] || '€';
+  document.querySelectorAll('.chip[data-price]').forEach((c) => {
+    const p = c.dataset.price;
+    if (p !== 'free') c.textContent = `bis ${p} ${sign}`;
+    c.classList.toggle('on', shop.f.price === p);
+  });
+  hydrateIcons($('.filters'));
+  $('.chip[data-sale]').classList.toggle('on', shop.f.sale);
+  document.querySelectorAll('.chip[data-rating]').forEach((c) => c.classList.toggle('on', shop.f.rating === +c.dataset.rating));
+  $('.chip[data-perf]').classList.toggle('on', shop.perfFilter);
+  $('#tag-row').innerHTML = shop.tags.map((t) => `<button class="chip ${shop.f.tags.includes(t.key) ? 'on' : ''}" data-tag="${t.key}">${esc(t.label)}</button>`).join('');
+  $('#f-sort').value = shop.f.sort;
+  document.querySelectorAll('#scope [data-scope]').forEach((b) => b.classList.toggle('on', b.dataset.scope === shop.f.scope));
+  requestAnimationFrame(moveScopeThumb);
+  $('#shop-clear').hidden = !$('#shop-q').value;
+  $('#f-reset').hidden = isDefault() && shop.f.sort === 'relevance';
+}
+
+function renderSources() {
+  const s = state.settings;
+  if (!s) return;
+  const allowed = SCOPE_SOURCES[shop.f.scope];
+  const parts = SOURCE_NAMES.filter(([key]) => !allowed || allowed.includes(key)).map(([key, name]) => {
+    if (!s.sources?.[key]) {
+      if (key === 'itad') return `<span class="src off">${name} <button class="link-btn" type="button" data-open-settings>Key hinzufügen</button></span>`;
+      return `<span class="src off">${name} (aus)</span>`;
+    }
+    const st = shop.status[key];
+    const label = key === 'cheapshark' ? `${name} ≈` : name;
+    if (!st) return `<span class="src">${label}</span>`;
+    return st.ok ? `<span class="src ok" title="${st.count ?? ''} Treffer">${label}</span>`
+                 : `<span class="src err" title="${esc(st.error || '')}">${label} – ${esc(st.error || 'Fehler')}</span>`;
+  });
+  const sp = state.system?.profile;
+  $('#sources').innerHTML = `<span>Quellen:</span>${parts.join('')}<span>· Preise in ${esc(s.currency)}</span>` +
+    (sp ? `<span class="sys-line">${icon('cpu')}${esc(sp.gpu || 'GPU ?')} · ${esc((sp.cpu || 'CPU ?').replace(/\s*\d+-Core Processor/i, ''))} · ${sp.ram_gb || '?'} GB <button class="link-btn" type="button" data-open-settings>ändern</button></span>` : '');
+}
+
+function renderShop() {
+  if (!shop.started) { startShop(); return; }
+  renderFilters();
+  const def = isDefault();
+
+  const freeItems = shop.free?.results || [];
+  $('#free-sec').hidden = !(def && freeItems.length);
+  if (def && freeItems.length) { fillGrid($('#free-row'), freeItems.map((r) => dealCard(r, ownedSet().has(norm(r.title))))); observePerf($('#free-row')); }
+
+  let title = { all: 'Top-Deals gerade', shops: 'Top-Deals gerade', indie: 'Indie & Gratis', opensource: 'Beliebte Open-Source-Spiele' }[shop.f.scope];
+  if (shop.f.query) title = `Ergebnisse für „${shop.f.query}“`;
+  else if (!def && !(shop.f.price === 'any' && !shop.f.sale && !shop.f.tags.length && !shop.f.rating)) {
+    const bits = [];
+    if (shop.f.price === 'free') bits.push('Kostenlose Spiele');
+    else if (shop.f.price !== 'any') bits.push(`Spiele bis ${shop.f.price} ${CURRENCY_SIGN[state.settings?.currency] || '€'}`);
+    else bits.push(shop.f.sale ? 'Angebote' : 'Spiele');
+    if (shop.f.sale && shop.f.price !== 'any') bits.push('im Angebot');
+    if (shop.f.tags.length) bits.push('· ' + shop.f.tags.map(tagLabel).join(', '));
+    if (shop.f.rating) bits.push(`· ab ${shop.f.rating} % positiv`);
+    title = bits.join(' ');
+  }
+  $('#shop-title').textContent = title;
+
+  const grid = $('#deal-grid');
+  const empty = $('#shop-empty');
+  if (shop.loading) {
+    $('#shop-count').textContent = '';
+    empty.hidden = true;
+    grid.innerHTML = Array.from({ length: 8 }, () => '<div class="deal skeleton"><div class="deal-img"></div><div class="deal-body"><span class="t"></span><span class="price-row"></span></div></div>').join('');
+    return;
+  }
+  const results = shop.data?.results || [];
+  $('#shop-count').textContent = results.length ? `${results.length} Spiele` : '';
+  if (shop.error || !results.length) {
+    grid.replaceChildren();
+    empty.hidden = false;
+    $('#shop-empty-title').textContent = shop.error ? 'Das hat nicht geklappt' : 'Nichts gefunden';
+    $('#shop-empty-text').textContent = shop.error || (shop.f.tags.length > 1 ? 'Mit weniger Tags findest du mehr – Tags werden kombiniert.' : 'Probier einen anderen Suchbegriff oder weniger Filter.');
+    return;
+  }
+  empty.hidden = true;
+  const owned = ownedSet();
+  fillGrid(grid, results.map((r) => dealCard(r, owned.has(norm(r.title)))));
+  observePerf(grid);
+  if (shop.perfFilter) applyPerfFilter(results);
+}
+
+function dealCard(r, owned) {
+  const el = document.createElement('button');
+  el.className = 'deal';
+  el.dataset.deal = r.key;
+  const img = document.createElement('div');
+  img.className = 'deal-img';
+  img.appendChild(tileFor(r.title));
+  if (r.images?.length) { const i = document.createElement('img'); i.alt = ''; i.loading = 'lazy'; img.appendChild(i); loadArt(i, r.images); }
+  const b = r.best;
+  if (r.free) {
+    img.insertAdjacentHTML('beforeend', r.free.status === 'now'
+      ? `<span class="free-badge">Gratis bis ${esc(fmtDate(r.free.until))}</span>`
+      : `<span class="free-badge soon">Gratis ab ${esc(fmtDate(r.free.start))}</span>`);
+  }
+  if (b && b.cut > 0 && !(r.free && r.free.status === 'now')) img.insertAdjacentHTML('beforeend', `<span class="cut">−${b.cut}%</span>`);
+  if (owned) img.insertAdjacentHTML('beforeend', '<span class="owned">In deiner Bibliothek</span>');
+  img.insertAdjacentHTML('beforeend', `<span class="heart ${wish.keys.has(r.key) ? 'on' : ''}" data-wish="${esc(r.key)}" title="Auf die Wunschliste">${icon('heart')}</span>`);
+  el.appendChild(img);
+  const more = (r.shops?.length || 0) - 1;
+  const kinds = r.kinds || [];
+  const kindHtml = kinds.includes('opensource')
+    ? `<span class="price free">Open Source</span>${r.meta?.stars ? `<span class="stars">${icon('star2')}${fmtStars(r.meta.stars)}</span>` : ''}<span class="shopname">${esc(r.meta?.language || 'GitHub')}</span>`
+    : null;
+  const priceHtml = kindHtml || (b
+    ? `<span class="price ${b.price === 0 ? 'free' : ''}">${b.approx ? '<span class="approx">≈ </span>' : ''}${fmtPrice(b.price, b.currency)}</span>
+       ${b.regular && b.regular > b.price ? `<span class="regular">${fmtPrice(b.regular, b.currency)}</span>` : ''}
+       <span class="shopname">${esc(kinds.includes('f2p') && b.price === 0 && kinds.length === 1 ? 'Free-to-Play' : b.shop)}${more > 0 ? ` <span class="more-shops">+${more}</span>` : ''}</span>`
+    : '<span class="noprice">Kein Preis verfügbar</span>');
+  const tags = (r.tags || []).slice(0, 2).map((t) => `<span class="pill">${esc(tagLabel(t))}</span>`).join('');
+  if (r.appid) el.dataset.app = r.appid;
+  el.insertAdjacentHTML('beforeend', `<div class="deal-body"><span class="t">${esc(r.title)}</span><div class="price-row">${priceHtml}</div>
+    <div class="deal-tags-sm">${ratingPill(r.rating)}${r.appid ? perfPill(perfCache[r.appid]) : ''}${tags}</div></div>`);
+  return el;
+}
+
+function findDealPreview(key) {
+  return (shop.data?.results || []).find((r) => r.key === key) || (shop.free?.results || []).find((r) => r.key === key) || {};
+}
+
+async function openDeal(key) {
+  const preview = findDealPreview(key);
+  const m = $('#deal-modal');
+  const banner = $('#dm-banner');
+  banner.innerHTML = '';
+  banner.appendChild(tileFor(preview.title || ''));
+  if (preview.images?.length) { const i = document.createElement('img'); i.style.cssText = 'position:absolute;inset:0'; banner.appendChild(i); loadArt(i, preview.images); }
+  $('#dm-title').textContent = preview.title || '';
+  $('#dm-sub').textContent = '';
+  $('#dm-foot').textContent = '';
+  $('#dm-desc').hidden = true;
+  $('#dm-tags').innerHTML = '';
+  $('#dm-links').innerHTML = '';
+  $('#dm-ratings').innerHTML = '';
+  $('#dm-perf').innerHTML = preview.appid ? '<div class="perf-panel loading"><div class="spinner"></div>Prüfe, wie das Spiel auf deinem PC läuft …</div>' : '';
+  setWishBtn(key);
+  $('#dm-offers').innerHTML = '<div class="loading-row"><div class="spinner"></div>Vergleiche Preise in allen Shops …</div>';
+  m.hidden = false;
+  m.dataset.key = key;
+
+  const res = await api('deals_game', key).catch((err) => ({ ok: false, error: String(err) }));
+  if (m.hidden || m.dataset.key !== key) return;
+  if (!res.ok) { $('#dm-offers').innerHTML = `<div class="loading-row">${esc(res.error)}</div>`; return; }
+  const cur = res.currency;
+  const offers = res.offers || [];
+  const best = res.best;
+  const owned = ownedSet().has(norm(res.title));
+  $('#dm-sub').innerHTML = [
+    best ? `<span>Bester Preis: <b>${best.approx ? '≈ ' : ''}${fmtPrice(best.price, best.currency || cur)}</b> bei ${esc(best.shop)}</span>` : '',
+    res.historyLow != null ? `<span>Tiefstpreis bisher: <b>${fmtPrice(res.historyLow, cur)}</b></span>` : '',
+    res.free ? `<span><b>${res.free.status === 'now' ? (res.free.until ? `Gratis bis ${esc(fmtDate(res.free.until))}` : 'Gerade gratis') : `Gratis ab ${esc(fmtDate(res.free.start))}`}</b></span>` : '',
+    res.release ? `<span>Erschienen: ${esc(res.release)}</span>` : '',
+
+    owned ? '<span><b>✓ Schon in deiner Bibliothek</b></span>' : '',
+    res.meta?.stars ? `<span>★ <b>${fmtStars(res.meta.stars)}</b> Sterne auf GitHub</span>` : '',
+    res.meta?.license ? `<span>Lizenz: <b>${esc(res.meta.license)}</b></span>` : '',
+    res.meta?.language ? `<span>Sprache: ${esc(res.meta.language)}</span>` : '',
+    res.meta?.publisher ? `<span>Publisher: ${esc(res.meta.publisher)}</span>` : '',
+  ].join('');
+  const links = [];
+  if (res.meta?.homepage) links.push(`<button class="go" data-url="${esc(res.meta.homepage)}">${icon('globe')}Offizielle Website</button>`);
+  if (res.meta?.repo) links.push(`<button class="go" data-url="https://github.com/${esc(res.meta.repo)}/releases">${icon('download')}Downloads (Releases)</button>`);
+  if (res.meta?.instructions) links.push(`<span class="hint-sm">${esc(res.meta.instructions.slice(0, 220))}</span>`);
+  $('#dm-links').innerHTML = links.join('');
+  $('#dm-ratings').innerHTML = ratingsBlock(res.ratings);
+  $('#dm-perf').innerHTML = res.perf ? perfPanel(res.perf, state.system?.profile) : '';
+  if (res.appid && res.perf) perfCache[res.appid] = { level: res.perf.level, title: res.perf.title };
+  hydrateIcons($('#dm-perf'));
+  if (res.description) { $('#dm-desc').textContent = res.description; $('#dm-desc').hidden = false; }
+  $('#dm-tags').innerHTML = (res.tags || []).map((t) => `<span class="pill">${esc(tagLabel(t))}</span>`).join('');
+
+  if (!offers.length) {
+    $('#dm-offers').innerHTML = '<div class="loading-row">Gerade bietet kein Shop dieses Spiel an.</div>';
+  } else {
+    $('#dm-offers').innerHTML = offers.map((o) => {
+      const isBest = best && o === offers.find((x) => x.shop === best.shop && x.price === best.price);
+      const notes = [o.drm, o.voucher ? `Gutschein: ${o.voucher}` : '', o.approx ? '<span class="approx-note">≈ aus US-$ umgerechnet</span>' : ''].filter(Boolean);
+      return `
+      <div class="offer ${isBest ? 'best' : ''}">
+        <div class="shop">${isBest ? '<span class="tagbest">Bester Preis</span>' : ''}${esc(o.shop)}${notes.length ? `<small>${notes.map((n) => n.startsWith('<') ? n : esc(n)).join(' · ')}</small>` : ''}</div>
+        <span class="cutpill ${o.cut > 0 ? '' : 'none'}">${o.cut > 0 ? '−' + o.cut + '%' : '·'}</span>
+        <span class="regular">${o.regular && o.regular > o.price ? fmtPrice(o.regular, o.currency || cur) : ''}</span>
+        <span class="price ${o.price === 0 ? 'free' : ''}">${o.approx ? '<span class="approx">≈ </span>' : ''}${fmtPrice(o.price, o.currency || cur)}</span>
+        ${o.url ? `<button class="go" data-url="${esc(o.url)}">Zum Shop ${icon('external')}</button>` : '<span></span>'}
+      </div>`;
+    }).join('');
+  }
+  const used = (res.sources || []).filter((s) => s.ok).map((s) => s.name);
+  const failed = (res.sources || []).filter((s) => !s.ok).map((s) => s.name);
+  $('#dm-foot').innerHTML = [
+    `Preise in ${esc(cur)}`,
+    (res.kinds || ['store']).every((k) => k === 'opensource') ? 'Kostenlos & quelloffen' : 'Nur offizielle Shops und autorisierte Händler',
+    failed.length ? `Nicht erreichbar: ${esc(failed.join(', '))}` : '',
+    res.page ? `<button class="link-btn" data-url="${esc(res.page)}">Preisverlauf ansehen</button>` : '',
+  ].filter(Boolean).join(' · ');
+  $('#dm-foot [data-url]')?.addEventListener('click', (e) => api('open_url', e.currentTarget.dataset.url));
+  void used;
+}
+
+function bindShopEvents() {
+  const q = $('#shop-q');
+  q.addEventListener('input', () => { shop.f.query = q.value.trim(); $('#shop-clear').hidden = !q.value; queueSearch(); });
+  $('#shop-form').addEventListener('submit', (e) => { e.preventDefault(); shop.f.query = q.value.trim(); runSearch(); });
+  $('#shop-clear').onclick = () => { q.value = ''; shop.f.query = ''; runSearch(); q.focus(); };
+  document.querySelectorAll('.chip[data-price]').forEach((c) => (c.onclick = () => {
+    shop.f.price = shop.f.price === c.dataset.price ? 'any' : c.dataset.price; runSearch();
+  }));
+  $('.chip[data-sale]').onclick = () => { shop.f.sale = !shop.f.sale; runSearch(); };
+  $('#tag-row').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-tag]');
+    if (!c) return;
+    const t = c.dataset.tag;
+    shop.f.tags = shop.f.tags.includes(t) ? shop.f.tags.filter((x) => x !== t) : [...shop.f.tags, t];
+    runSearch();
+  });
+  $('#f-sort').onchange = (e) => { shop.f.sort = e.target.value; runSearch(); };
+  $('#f-reset').onclick = () => { shop.f = { query: '', price: 'any', sale: false, tags: [], sort: 'relevance', scope: 'all', rating: 0 }; shop.perfFilter = false; q.value = ''; runSearch(); };
+  document.querySelectorAll('.chip[data-rating]').forEach((c) => (c.onclick = () => {
+    shop.f.rating = shop.f.rating === +c.dataset.rating ? 0 : +c.dataset.rating; runSearch();
+  }));
+  $('.chip[data-perf]').onclick = () => { shop.perfFilter = !shop.perfFilter; renderFilters(); animateNext = true; renderShop(); animateNext = false; };
+  $('#scope').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-scope]');
+    if (!b || b.dataset.scope === shop.f.scope) return;
+    shop.f.scope = b.dataset.scope; runSearch();
+  });
+  $('#shop').addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-settings]')) { openSettings(); return; }
+    const h = e.target.closest('[data-wish]');
+    if (h) { e.stopPropagation(); toggleWish(h.dataset.wish, h); return; }
+    const c = e.target.closest('[data-deal]');
+    if (c) openDeal(c.dataset.deal);
+  });
+  $('#dm-offers').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-url]');
+    if (b) api('open_url', b.dataset.url);
+  });
+  $('#dm-links').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-url]');
+    if (b) api('open_url', b.dataset.url);
+  });
+  $('#deal-modal').addEventListener('click', (e) => { if (e.target.closest('[data-open-settings]')) openSettings(); });
+  $('#dm-wish').onclick = () => toggleWish($('#deal-modal').dataset.key, $('#dm-wish'));
+}
+
+/* ======================================================================= Einstellungen & Modals */
+async function openSettings() {
+  const s = await ensureSettings();
+  $('#set-country').value = s.country || 'DE';
+  $('#set-key').value = s.itadKey || '';
+  $('#set-sgdb').value = s.sgdbKey || '';
+  $('#set-cs').checked = s.cheapshark !== false;
+  await loadSystem();
+  const o = state.system?.override || {};
+  $('#sys-gpu').value = o.gpu || ''; $('#sys-cpu').value = o.cpu || ''; $('#sys-ram').value = o.ram_gb || '';
+  $('#set-error').hidden = true;
+  $('#settings-modal').hidden = false;
+}
+
+async function saveSettings() {
+  const btn = $('#set-save');
+  btn.disabled = true; btn.textContent = 'Prüfe …';
+  const before = JSON.stringify(state.system?.override || {});
+  const sysRes = await api('system_set_override', { gpu: $('#sys-gpu').value, cpu: $('#sys-cpu').value, ram_gb: $('#sys-ram').value ? +$('#sys-ram').value : null });
+  state.system = sysRes;
+  if (JSON.stringify(sysRes.override || {}) !== before) { for (const k in perfCache) delete perfCache[k]; }
+  const res = await api('save_settings', { itadKey: $('#set-key').value, sgdbKey: $('#set-sgdb').value, country: $('#set-country').value, cheapshark: $('#set-cs').checked });
+  btn.disabled = false; btn.textContent = 'Speichern';
+  if (!res.ok) { $('#set-error').textContent = res.error; $('#set-error').hidden = false; return; }
+  state.settings = res;
+  shop.status = {};
+  closeModal($('#settings-modal'));
+  toast('Einstellungen gespeichert', 'gear');
+  if (shop.started) { renderFilters(); renderSources(); loadFree(); runSearch(); }
+}
+
+function closeModal(m) { hideAnimated(m); }
+
+async function loadSystem() {
+  state.system = await api('system_info').catch(() => null);
+  renderSystemBox();
+  return state.system;
+}
+
+function renderSystemBox() {
+  const s = state.system;
+  const box = $('#sys-box');
+  if (!box) return;
+  if (!s) { box.innerHTML = ''; return; }
+  const p = s.profile || {};
+  const item = (label, val, score) => `<div class="sys-item"><span>${label}</span><b>${esc(val || 'nicht erkannt')}</b>${score === null || score === undefined ? (val ? '<em>nicht in der Datenbank – bitte unten genauer angeben</em>' : '') : ''}</div>`;
+  box.innerHTML = item('Grafikkarte', p.gpu, p.gpu_score) + item('Prozessor', p.cpu, p.cpu_score) + item('Arbeitsspeicher', p.ram_gb ? p.ram_gb + ' GB' : null, p.ram_gb ? 1 : null);
+  const note = $('#sys-note');
+  if (note) note.textContent = p.gpu ? `${p.gpu} · ${p.cpu || ''}` : '';
+}
+
+/* ======================================================================= Wunschliste */
+async function loadWishlist() {
+  const res = await api('wishlist');
+  wish.items = res.items || [];
+  wish.checking = res.checking;
+  wish.keys = new Set(wish.items.map((w) => w.key));
+  wish.loaded = true;
+}
+
+function setWishBtn(key) {
+  const on = wish.keys.has(key);
+  const b = $('#dm-wish');
+  b.classList.toggle('on', on);
+  b.querySelector('.wl').textContent = on ? 'Auf der Wunschliste' : 'Merken';
+}
+
+async function toggleWish(key, btn) {
+  const preview = findDealPreview(key);
+  const res = await api('wishlist_toggle', key, preview && preview.title ? preview : null);
+  if (!res.ok) { toast(res.error, 'alert', true); return; }
+  if (res.on) wish.keys.add(key); else wish.keys.delete(key);
+  document.querySelectorAll(`[data-wish="${CSS.escape(key)}"]`).forEach((h) => { h.classList.toggle('on', res.on); if (res.on) pop(h); });
+  if ($('#deal-modal').dataset.key === key) { setWishBtn(key); if (res.on) pop($('#dm-wish')); }
+  toast(res.on ? `${preview.title || 'Spiel'} ist auf deiner Wunschliste` : 'Von der Wunschliste entfernt', 'heart');
+  await loadWishlist();
+  renderNav();
+  if (state.view === 'wishlist') renderWishlist();
+}
+
+function sparkline(hist) {
+  if (!hist || hist.length < 2) return '<span class="spark-empty">Verlauf folgt</span>';
+  const vals = hist.map((h) => h[1]);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const w = 120, h = 34, pad = 3;
+  const pts = vals.map((v, i) => [pad + (i / (vals.length - 1)) * (w - pad * 2), max === min ? h / 2 : pad + (1 - (v - min) / (max - min)) * (h - pad * 2)]);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+  const down = vals[vals.length - 1] < vals[0];
+  const last = pts[pts.length - 1];
+  return `<svg class="spark ${down ? 'down' : ''}" viewBox="0 0 ${w} ${h}"><path d="${d}" pathLength="1"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6"/></svg>`;
+}
+
+function renderWishlist() {
+  if (!wish.loaded) { loadWishlist().then(renderWishlist); return; }
+  const items = wish.items;
+  const cur = items.find((w) => w.best)?.best?.currency || state.settings?.currency || 'EUR';
+  $('#wish-count').textContent = items.length ? `${items.length} ${items.length === 1 ? 'Spiel' : 'Spiele'}` : '';
+  const checked = Math.max(0, ...items.map((w) => w.checked || 0));
+  $('#wish-checked').textContent = wish.checking ? 'Prüfe Preise …' : (checked ? `Geprüft: ${timeAgo(checked).replace('Vor', 'vor')}` : '');
+  $('#wish-refresh').classList.toggle('spin', wish.checking);
+  const hits = items.filter((w) => w.hit).length;
+  const sum = items.reduce((a, w) => a + (w.best?.price || 0), 0);
+  const saved = items.reduce((a, w) => a + (w.best && w.best.regular > w.best.price ? w.best.regular - w.best.price : 0), 0);
+  $('#wish-stats').innerHTML = `
+    <div class="stat"><b>${items.length}</b><span>Spiele</span></div>
+    <div class="stat ${hits ? 'hit' : ''}"><b>${hits}</b><span>Wunschpreis erreicht</span></div>
+    <div class="stat"><b>${fmtPrice(sum || null, cur)}</b><span>Alles zusammen</span></div>
+    <div class="stat"><b>${fmtPrice(saved || null, cur)}</b><span>gespart ggü. Normalpreis</span></div>`;
+  $('#wish-empty').hidden = items.length > 0;
+  const list = $('#wish-list');
+  const rows = items.map((w) => {
+    const b = w.best;
+    const row = document.createElement('div');
+    row.className = 'wish-row' + (w.hit ? ' hit' : '');
+    row.dataset.key = w.key;
+    const img = document.createElement('div');
+    img.className = 'wish-img';
+    img.appendChild(tileFor(w.title));
+    if (w.images?.length) { const i = document.createElement('img'); i.alt = ''; img.appendChild(i); loadArt(i, w.images); }
+    row.appendChild(img);
+    const change = w.change;
+    row.insertAdjacentHTML('beforeend', `
+      <div class="wish-main">
+        <b>${esc(w.title)}</b>
+        <div class="wish-sub">${w.hit ? '<span class="hit-pill">Wunschpreis erreicht!</span>' : ''}${(w.tags || []).slice(0, 3).map((t) => `<span class="pill">${esc(tagLabel(t))}</span>`).join('')}<span>seit ${esc(new Date((w.added || 0) * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }))}</span></div>
+      </div>
+      <div class="wish-spark" title="Preisverlauf">${sparkline(w.history)}</div>
+      <div class="wish-price">
+        ${b ? `<span class="price ${b.price === 0 ? 'free' : ''}">${b.approx ? '≈ ' : ''}${fmtPrice(b.price, b.currency)}</span>` : '<span class="noprice">Kein Preis</span>'}
+        <span class="wish-meta">${b ? `${b.cut > 0 ? `<span class="cutpill">−${b.cut}%</span>` : ''}${esc(b.shop)}` : ''}</span>
+        ${change ? `<span class="delta ${change < 0 ? 'down' : 'up'}">${change < 0 ? '▼' : '▲'} ${fmtPrice(Math.abs(change), b?.currency)} seit gemerkt</span>` : ''}
+      </div>
+      <label class="wish-target"><span>Wunschpreis</span>
+        <span class="target-input"><input type="number" min="0" step="0.5" inputmode="decimal" placeholder="–" value="${w.target ?? ''}" data-target="${esc(w.key)}"><em>${CURRENCY_SIGN[b?.currency || cur] || '€'}</em></span>
+      </label>
+      <div class="wish-actions">
+        ${b?.url ? `<button class="go" data-url="${esc(b.url)}">Zum Shop ${icon('external')}</button>` : ''}
+        <button class="icon-btn" data-compare="${esc(w.key)}" title="Alle Preise vergleichen">${icon('tag')}</button>
+        <button class="icon-btn danger" data-unwish="${esc(w.key)}" title="Entfernen">${icon('trash')}</button>
+      </div>`);
+    return row;
+  });
+  fillGrid(list, rows);
+}
+
+function bindWishEvents() {
+  $('#wish-refresh').onclick = async () => {
+    await api('wishlist_refresh');
+    wish.checking = true; renderWishlist();
+    toast('Prüfe alle Preise … das dauert einen Moment', 'refresh');
+  };
+  $('#wish-goshop').onclick = () => { state.view = 'shop'; viewTransition(); render(); animateNext = false; };
+  const list = $('#wish-list');
+  list.addEventListener('click', async (e) => {
+    const go = e.target.closest('[data-url]');
+    if (go) { api('open_url', go.dataset.url); return; }
+    const un = e.target.closest('[data-unwish]');
+    if (un) {
+      const row = un.closest('.wish-row');
+      row.classList.add('leaving');
+      await new Promise((r) => setTimeout(r, reduceMotion ? 0 : 260));
+      await api('wishlist_toggle', un.dataset.unwish, null);
+      await loadWishlist(); renderNav(); animateNext = false; renderWishlist();
+      return;
+    }
+    const cmp = e.target.closest('[data-compare]');
+    if (cmp) {
+      const w = wish.items.find((x) => x.key === cmp.dataset.compare);
+      if (!shop.data) shop.data = { results: [] };
+      if (!findDealPreview(w.key).title) shop.data.results.push({ key: w.key, title: w.title, images: w.images, tags: w.tags, best: w.best });
+      await api('deals_search', { query: w.title, scope: 'shops' }).catch(() => null);
+      openDeal(w.key);
+    }
+  });
+  list.addEventListener('change', async (e) => {
+    const inp = e.target.closest('[data-target]');
+    if (!inp) return;
+    const updated = await api('wishlist_set_target', inp.dataset.target, inp.value === '' ? null : inp.value);
+    const i = wish.items.findIndex((w) => w.key === inp.dataset.target);
+    if (updated && i >= 0) wish.items[i] = updated;
+    if (updated?.hit) toast(`${updated.title}: Wunschpreis schon erreicht!`, 'heart');
+    animateNext = false; renderWishlist(); renderNav();
+  });
+}
+
+window.lumenWish = async (alerts) => {
+  await loadWishlist();
+  renderNav();
+  if (state.view === 'wishlist') { animateNext = false; renderWishlist(); }
+  for (const a of alerts || []) {
+    if (a.type === 'target') toast(`🎯 ${a.title}: Wunschpreis erreicht – ${fmtPrice(a.price, a.currency)} bei ${a.shop}`, 'heart');
+    else toast(`${a.title} ist günstiger: ${fmtPrice(a.price, a.currency)} statt ${fmtPrice(a.old, a.currency)}`, 'tag');
+  }
+};
+
+/* ======================================================================= Updates */
+const upd = { info: null, remote: null };
+
+function updStatus(html, cls = '') {
+  const el = $('#upd-status');
+  el.className = 'upd-status ' + cls;
+  el.innerHTML = html;
+  el.hidden = !html;
+  hydrateIcons(el);
+}
+
+async function openUpdates() {
+  upd.info = await api('update_info');
+  $('#upd-current').textContent = 'Version ' + upd.info.version;
+  $('#upd-repo').value = upd.info.repo || '';
+  if (upd.remote?.newer) showRemote(upd.remote); else updStatus('');
+  if (upd.info.frozen) updStatus('Du nutzt die EXE-Version. Zum Aktualisieren die neue ZIP entpacken und <b>Als_EXE_bauen.bat</b> erneut ausführen.', 'bad');
+  $('#update-modal').hidden = false;
+}
+
+function showReady(r) {
+  const same = !r.newer;
+  updStatus(`
+    <div><b>Version ${esc(r.version)}</b> ist bereit zur Installation.</div>
+    <div class="notes">${same ? `Achtung: Das ist nicht neuer als deine Version (${esc(r.current)}). Du kannst sie trotzdem installieren.` : `Von ${esc(r.current)} auf ${esc(r.version)} – deine Bibliothek, Favoriten und Einstellungen bleiben erhalten.`}</div>
+    <button type="button" class="btn-primary" id="upd-install"><span data-icon="download"></span>Jetzt installieren &amp; neu starten</button>`, same ? '' : 'good');
+  $('#upd-install').onclick = installUpdate;
+}
+
+function showRemote(r) {
+  if (!r.newer) { updStatus(`Du hast die neueste Version (<b>${esc(r.current)}</b>).`, 'good'); return; }
+  updStatus(`
+    <div><b>Version ${esc(r.version)}</b> ist verfügbar (du hast ${esc(r.current)}).</div>
+    ${r.notes ? `<div class="notes">${esc(r.notes)}</div>` : ''}
+    <button type="button" class="btn-primary" id="upd-get"><span data-icon="download"></span>Herunterladen &amp; installieren</button>`, 'good');
+  $('#upd-get').onclick = async (e) => {
+    e.currentTarget.disabled = true; e.currentTarget.textContent = 'Lade herunter …';
+    const res = await api('update_download');
+    if (!res.ok) { updStatus(esc(res.error), 'bad'); return; }
+    installUpdate();
+  };
+}
+
+async function installUpdate() {
+  updStatus('<div class="loading-row" style="padding:10px"><div class="spinner"></div>Update wird installiert …</div>');
+  $('#upd-actions').hidden = true;
+  const res = await api('update_install');
+  $('#upd-actions').hidden = false;
+  if (!res.ok) { updStatus(esc(res.error), 'bad'); return; }
+  updStatus(`<b>Fertig!</b> Version ${esc(res.version)} ist installiert. Lumen startet gleich neu …`, 'good');
+  $('#upd-dot').hidden = true;
+}
+
+async function autoCheckUpdates() {
+  const info = await api('update_info').catch(() => null);
+  if (!info || !info.repo || info.frozen) return;
+  const r = await api('update_check').catch(() => null);
+  if (r && r.ok && r.newer) {
+    upd.remote = r;
+    $('#upd-dot').hidden = false;
+    toast(`Update auf Version ${r.version} verfügbar`, 'download');
+  }
+}
+
+function bindUpdateEvents() {
+  $('#btn-update').onclick = openUpdates;
+  $('#upd-zip').onclick = async () => {
+    const r = await api('update_pick_zip');
+    if (!r) return;
+    if (!r.ok) { updStatus(esc(r.error), 'bad'); return; }
+    showReady(r);
+  };
+  $('#upd-check').onclick = async (e) => {
+    if (!$('#upd-repo').value.trim()) { $('#upd-adv').open = true; $('#upd-repo').focus(); updStatus('Trag unten dein GitHub-Repo ein, dann kann Lumen dort nach Updates suchen. Ohne Repo: neue ZIP oben auswählen.'); return; }
+    const btn = e.currentTarget; btn.disabled = true;
+    updStatus('<div class="loading-row" style="padding:10px"><div class="spinner"></div>Suche nach Updates …</div>');
+    const r = await api('update_check');
+    btn.disabled = false;
+    if (!r.ok) { updStatus(esc(r.error), 'bad'); return; }
+    upd.remote = r;
+    $('#upd-dot').hidden = !r.newer;
+    showRemote(r);
+  };
+  $('#upd-repo-save').onclick = async () => {
+    await api('update_set_repo', $('#upd-repo').value);
+    toast('GitHub-Repo gespeichert', 'download');
+    $('#upd-check').click();
+  };
+}
+
+/* ======================================================================= Start */
+async function load() {
+  renderSkeleton();
+  try {
+    const res = await api('get_library');
+    state.games = res.games || [];
+  } catch (err) {
+    console.error(err);
+    toast('Bibliothek konnte nicht geladen werden', 'alert', true);
+  }
+  animateNext = true;
+  render();
+  animateNext = false;
+}
+
+function boot() {
+  if (booted) return load();
+  booted = true;
+  hydrateIcons();
+  bindEvents();
+  loadWishlist().then(renderNav).catch(() => {});
+  load();
+  setTimeout(autoCheckUpdates, 4000);
+}
+
+window.lumen = {
+  systemUpdated: () => { loadSystem().then(() => { for (const k in perfCache) delete perfCache[k]; if (shop.started) renderSources(); }); },
+  wishlistUpdated: (alerts) => window.lumenWish(alerts),
+  refresh: async () => {
+    const res = await api('get_library');
+    state.games = res.games || [];
+    if (state.view === 'shop' || state.view === 'wishlist') { renderNav(); return; }
+    animateNext = false;
+    render();
+    const g = state.detail && findGame(state.detail);
+    if (g) { updateDetailMeta(g); }
+  },
+};
+
+window.addEventListener('pywebviewready', () => { backend = window.pywebview.api; boot(); });
+// Im normalen Browser (ohne Python) läuft Lumen mit Beispieldaten – praktisch zum Gestalten.
+setTimeout(() => { if (!backend) boot(); }, 700);
+
+/* ======================================================================= Beispieldaten */
+const Mock = (() => {
+  const now = Date.now() / 1000;
+  const list = [
+    ['Cyberpunk 2077', 'gog'], ['Elden Ring', 'steam'], ["Baldur's Gate 3", 'steam'], ['Alan Wake 2', 'epic'],
+    ['Hades II', 'steam'], ['The Witcher 3: Wild Hunt', 'gog'], ["Assassin's Creed Mirage", 'ubisoft'], ['Counter-Strike 2', 'steam'],
+    ['Fortnite', 'epic'], ['Stardew Valley', 'steam'], ['Hollow Knight', 'gog'], ['Rocket League', 'epic'],
+    ['Minecraft', 'manual'], ['Red Dead Redemption 2', 'steam'], ['Forza Horizon 5', 'steam'], ['Satisfactory', 'epic'],
+    ['Anno 1800', 'ubisoft'], ['Lethal Company', 'steam'],
+  ];
+  const ago = [900, 86000, 260000, 610000];
+  const games = list.map(([name, source], i) => ({
+    id: `${source}:${i}`, name, source, installDir: `D:\\Games\\${name.replace(/[^\w ]/g, '')}`,
+    favorite: [1, 4, 9].includes(i), hidden: false,
+    lastPlayed: i < 4 ? now - ago[i] : null, playCount: i < 4 ? 14 - i * 3 : 0,
+    cover: [], hero: [], custom: false, manual: source === 'manual', appid: source === 'steam' ? String(2000 + i) : null,
+  }));
+  const g = (id) => games.find((x) => x.id === id);
+  const wait = (v) => new Promise((r) => setTimeout(() => r(v), 120));
+  return {
+    get_library: () => wait({ games: games.map((x) => ({ ...x })) }),
+    rescan: () => wait({ games: games.map((x) => ({ ...x })) }),
+    launch: (id) => { const x = g(id); x.lastPlayed = Date.now() / 1000; x.playCount++; return wait({ ok: true, lastPlayed: x.lastPlayed, playCount: x.playCount }); },
+    toggle_favorite: (id) => { const x = g(id); x.favorite = !x.favorite; return wait(x.favorite); },
+    set_hidden: (id, h) => { g(id).hidden = h; return wait(h); },
+    rename_game: (id, name) => { g(id).name = name; return wait({ ...g(id) }); },
+    add_game: () => wait(null), set_cover: () => wait(null), reset_cover: (id) => wait({ ...g(id) }),
+    remove_game: () => wait(true), open_folder: () => wait({ ok: true }),
+    win_minimize() {}, win_toggle_maximize() {}, win_close() {},
+    get_settings: () => wait({ itadKey: '', country: 'DE', currency: 'EUR', cheapshark: true, sources: { steam: true, gog: true, epic: true, itad: false, cheapshark: true, itch: true, freetogame: true, gamerpower: true, github: true } }),
+    save_settings: (v) => wait({ ok: true, itadKey: v.itadKey, country: v.country, currency: 'EUR', cheapshark: v.cheapshark, sources: { steam: true, gog: true, epic: true, itad: !!v.itadKey, cheapshark: v.cheapshark, itch: true, freetogame: true, gamerpower: true, github: true } }),
+    open_url: () => wait(true),
+    refind_art: () => wait(true),
+    system_info: () => wait(mockSystem),
+    system_redetect: () => wait(mockSystem),
+    system_set_override: (o) => { mockSystem.override = o; if (o.gpu) mockSystem.profile.gpu = o.gpu; return wait(mockSystem); },
+    perf_batch: (ids) => wait(Object.fromEntries(ids.map((id) => { const lv = ['great', 'good', 'good', 'ok', 'low', 'no'][(+String(id).replace(/\D/g, '') || 3) % 6]; return [id, { level: lv, title: lv, rating: { pct: 70 + (+String(id).replace(/\D/g, '') % 29), count: 1234, desc: 'Sehr positiv', source: 'Steam' } }]; }))),
+    perf_detail: (id) => wait({ perf: mockPerf, rating: { pct: 92, count: 45210, desc: 'Sehr positiv', source: 'Steam' }, metacritic: 86, system: mockSystem.profile }),
+    wishlist: () => wait({ items: mockWish, checking: false }),
+    wishlist_toggle: (key, preview) => {
+      const i = mockWish.findIndex((w) => w.key === key);
+      if (i >= 0) { mockWish.splice(i, 1); return wait({ ok: true, on: false }); }
+      const d = [...mockDeals, ...mockFree].find((x) => x.key === key) || preview;
+      mockWish.unshift({ key, title: d.title, images: d.images || [], tags: d.tags || [], kinds: ['store'], added: Date.now() / 1000, target: null, best: d.best, history: [[0, d.best?.price ?? 0]], checked: Date.now() / 1000, hit: false, change: null });
+      return wait({ ok: true, on: true });
+    },
+    wishlist_set_target: (key, t) => { const w = mockWish.find((x) => x.key === key); w.target = t === null ? null : +t; w.hit = w.target !== null && w.best.price <= w.target; return wait({ ...w }); },
+    wishlist_refresh: () => wait({ ok: true }),
+    update_info: () => wait({ version: '1.5.0', repo: '', frozen: false }),
+    update_set_repo: () => wait(true),
+    update_pick_zip: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true }),
+    update_check: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true, notes: '• Neue Filter\n• Schnellere Cover' }),
+    update_download: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true }),
+    update_install: () => wait({ ok: true, version: '1.6.0' }),
+    deals_tags: () => wait([['action','Action'],['adventure','Abenteuer'],['rpg','Rollenspiel'],['strategy','Strategie'],['shooter','Shooter'],['simulation','Simulation'],['openworld','Open World'],['survival','Survival'],['horror','Horror'],['racing','Rennspiel'],['sports','Sport'],['puzzle','Puzzle'],['indie','Indie'],['casual','Casual'],['coop','Koop'],['multiplayer','Multiplayer'],['opensource','Open Source']].map(([key,label]) => ({ key, label }))),
+    deals_free: () => wait({ ok: true, currency: 'EUR', results: mockFree }),
+    deals_search: (f) => {
+      if (f.scope === 'opensource') return wait({ ok: true, currency: 'EUR', results: mockOss.filter((d) => !f.query || norm(d.title).includes(norm(f.query))), sources: [{ name: 'GitHub', ok: true, count: 3 }] });
+      let r = mockDeals.filter((d) => (!f.rating || d.rating.pct >= f.rating) && (!f.query || norm(d.title).includes(norm(f.query)))
+        && (f.price === 'any' || (f.price === 'free' ? d.best.price === 0 : d.best.price <= +f.price))
+        && (!f.sale || d.best.cut > 0) && f.tags.every((t) => d.tags.includes(t)));
+      if (f.sort === 'price') r = [...r].sort((a, b) => a.best.price - b.best.price);
+      if (f.sort === 'discount') r = [...r].sort((a, b) => b.best.cut - a.best.cut);
+      return wait({ ok: true, currency: 'EUR', results: r, sources: [{ name: 'Steam', ok: true, count: 50 }, { name: 'GOG', ok: true, count: 31 }] });
+    },
+    deals_game: (key) => {
+      const oss = mockOss.find((x) => x.key === key);
+      if (oss) return wait({ ok: true, title: oss.title, currency: 'EUR', offers: [oss.best], best: oss.best, tags: oss.tags, kinds: ['opensource'], description: 'Ein freies, quelloffenes Echtzeit-Strategiespiel über antike Kriegsführung.', meta: { stars: oss.meta.stars, license: 'GPL-2.0', language: oss.meta.language, homepage: 'https://example.com', repo: 'example/game' }, sources: [] });
+      const d = [...mockDeals, ...mockFree].find((x) => x.key === key) || mockDeals[0];
+      const base = d.best.price || 19.99, reg = d.best.regular || 19.99;
+      const offers = [['Gamesplanet', 1, false], ['Steam', 1.12, false], ['GOG', 1.2, false], ['Fanatical', 0.97, true], ['Humble Store', 1.05, true]]
+        .map(([shop, k, approx]) => ({ shop, price: +(Math.min(base * k, reg)).toFixed(2), regular: reg, cut: Math.max(0, Math.round((1 - Math.min(base * k, reg) / reg) * 100)), url: 'https://example.com', currency: 'EUR', approx, drm: shop === 'GOG' ? 'DRM-frei' : 'Steam', voucher: shop === 'Gamesplanet' ? 'WINTER10' : null }))
+        .sort((a, b) => a.approx - b.approx || a.price - b.price);
+      return wait({ ok: true, title: d.title, currency: 'EUR', offers, best: offers[0], appid: '1091500', perf: mockPerf,
+        ratings: [{ pct: 86, count: 712345, desc: 'Sehr positiv', source: 'Steam' }, { pct: 86, count: 0, desc: 'Kritiker', source: 'Metacritic' }], historyLow: +(base * 0.8).toFixed(2), tags: d.tags, description: 'Ein episches Abenteuer in einer offenen Welt voller Entscheidungen, Geheimnisse und Gefahren.', release: '10. Dez. 2020', metacritic: 86, free: d.free, page: 'https://isthereanydeal.com', sources: [{ name: 'Steam', ok: true }, { name: 'CheapShark', ok: true }] });
+    },
+  };
+})();
+var mockDeals = [
+  ['Cyberpunk 2077', 23.99, 59.99, 'Steam', ['action', 'rpg', 'openworld']], ['Elden Ring', 35.99, 59.99, 'Gamesplanet', ['action', 'rpg', 'openworld']],
+  ['Hades II', 22.49, 29.99, 'Steam', ['action', 'indie']], ['Satisfactory', 26.79, 38.99, 'GOG', ['simulation', 'coop']],
+  ['Red Dead Redemption 2', 17.99, 59.99, 'Steam', ['action', 'adventure', 'openworld']], ['Disco Elysium', 9.99, 39.99, 'GOG', ['rpg', 'indie']],
+  ['Counter-Strike 2', 0, 0, 'Steam', ['shooter', 'multiplayer']], ['Frostpunk 2', 29.99, 44.99, 'GOG', ['strategy', 'survival']],
+  ['Phasmophobia', 9.79, 13.99, 'Steam', ['horror', 'coop', 'multiplayer']], ['Stardew Valley', 9.99, 13.99, 'Steam', ['simulation', 'indie', 'coop']],
+  ['Warframe', 0, 0, 'Steam', ['action', 'shooter', 'coop']], ['Forza Horizon 5', 29.99, 59.99, 'Steam', ['racing', 'openworld']],
+].map(([title, price, regular, shop, tags], i) => ({ key: 'd' + i, appid: String(1000 + i), rating: { pct: [94, 96, 98, 97, 92, 91, 86, 79, 95, 98, 85, 88][i], count: 10000 + i * 777, desc: 'Sehr positiv', source: 'Steam' }, title, images: [], tags, shops: [shop, 'GOG', 'Fanatical'].slice(0, 1 + (i % 3)), best: { shop, price, regular, cut: regular ? Math.round((1 - price / regular) * 100) : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));
+var mockOss = [['0 A.D.', 3200, 'C++', ['strategy']], ['Veloren', 6100, 'Rust', ['rpg', 'openworld', 'multiplayer']], ['SuperTuxKart', 5000, 'C++', ['racing']], ['Mindustry', 23000, 'Java', ['strategy', 'indie']]]
+  .map(([title, stars, language, tags], i) => ({ key: 'o' + i, title, images: [], tags: [...tags, 'opensource'], kinds: ['opensource'], meta: { stars, language, license: 'GPL-3.0' }, shops: ['GitHub'], best: { shop: 'GitHub', price: 0, regular: null, cut: 0, url: 'https://github.com', currency: 'EUR' } }));
+var mockSystem = { profile: { gpu: 'NVIDIA GeForce RTX 3070', cpu: 'AMD Ryzen 5 5600X 6-Core Processor', ram_gb: 16, gpu_score: 130, cpu_score: 155 }, override: {}, gpus: [] };
+var mockPerf = { level: 'good', title: 'Läuft flüssig', text: 'Empfohlene Anforderungen erfüllt – hohe Details, ~60 FPS in 1080p', storage: '70 GB SSD', parts: [
+  { key: 'gpu', label: 'Grafikkarte', mine: 130, min: 40, rec: 90, level: 'good', min_text: 'GTX 970 / RX 470', rec_text: 'RTX 2060 Super / RX 5700 XT' },
+  { key: 'cpu', label: 'Prozessor', mine: 155, min: 65, rec: 125, level: 'good', min_text: 'i5-4670K / Ryzen 3 1200', rec_text: 'i7-8700K / Ryzen 5 3600X' },
+  { key: 'ram', label: 'Arbeitsspeicher', mine: 16, min: 8, rec: 16, level: 'good', min_text: '8 GB RAM', rec_text: '16 GB RAM' }] };
+var mockWish = [
+  { key: 'w1', title: 'Baldur\'s Gate 3', images: [], tags: ['rpg', 'adventure'], added: Date.now() / 1000 - 864e3, target: 40, best: { shop: 'Gamesplanet', price: 38.99, regular: 59.99, cut: 35, url: 'https://example.com', currency: 'EUR' }, history: [[1, 59.99], [2, 59.99], [3, 49.99], [4, 44.99], [5, 38.99]], checked: Date.now() / 1000 - 1800, hit: true, change: -21 },
+  { key: 'w2', title: 'Silent Hill 2', images: [], tags: ['horror', 'adventure'], added: Date.now() / 1000 - 3e5, target: 25, best: { shop: 'Steam', price: 48.99, regular: 69.99, cut: 30, url: 'https://example.com', currency: 'EUR' }, history: [[1, 69.99], [2, 59.99], [3, 48.99]], checked: Date.now() / 1000 - 1800, hit: false, change: -21 },
+  { key: 'w3', title: 'Hollow Knight: Silksong', images: [], tags: ['action', 'indie'], added: Date.now() / 1000 - 9e4, target: null, best: { shop: 'GOG', price: 19.99, regular: 19.99, cut: 0, url: 'https://example.com', currency: 'EUR' }, history: [[1, 19.99]], checked: Date.now() / 1000 - 1800, hit: false, change: null },
+];
+var mockFree = [['Mystery Island', 'now', 24.99], ['Neon Drift', 'now', 19.99], ['Kingdom of Ash', 'soon', 29.99]].map(([title, status, reg], i) => ({
+  key: 'f' + i, title, images: [], tags: [], shops: ['Epic Games Store'], free: { status, start: new Date(Date.now() + (status === 'soon' ? 6 : -1) * 864e5).toISOString(), until: new Date(Date.now() + (status === 'soon' ? 13 : 6) * 864e5).toISOString() },
+  best: { shop: 'Epic Games Store', price: status === 'now' ? 0 : reg, regular: reg, cut: status === 'now' ? 100 : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));

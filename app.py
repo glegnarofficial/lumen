@@ -1,0 +1,794 @@
+"""Lumen – ein schlanker, moderner Launcher für alle deine PC-Spiele."""
+from __future__ import annotations
+
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import webview
+
+import artwork
+import deals
+import perf
+import scanners
+import updater
+from version import VERSION
+
+APP_NAME = "Lumen"
+DATA_DIR = Path(os.environ.get("APPDATA") or (Path.home() / ".config")) / APP_NAME
+STATE_FILE = DATA_DIR / "library.json"
+STEAMINFO_FILE = DATA_DIR / "steaminfo.json"
+STEAMINFO_TTL = 14 * 24 * 3600
+COVER_DIR = DATA_DIR / "covers"
+ART_RETRY_SECONDS = 3 * 24 * 3600
+DEFAULT_UPDATE_REPO = "glegnarofficial/lumen"  # hier liegen die offiziellen Updates
+ART_VERSION = 2  # erhöhen, wenn sich die Bildsuche ändert -> alter Cache wird neu aufgebaut
+
+
+class ImageServer:
+    """Kleiner lokaler Server, der Bilder von der Festplatte (Steam-Cache, eigene Cover) an die Oberfläche liefert."""
+
+    def __init__(self):
+        self._files: dict[str, str] = {}
+        files = self._files
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                token = self.path.split("?")[0].rsplit("/", 1)[-1].split(".")[0]
+                path = files.get(token)
+                if not path or not os.path.isfile(path):
+                    self.send_error(404)
+                    return
+                with open(path, "rb") as fh:
+                    data = fh.read()
+                self.send_response(200)
+                self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "image/jpeg")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self._server.server_address[1]
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def url(self, path) -> str:
+        path = str(path)
+        token = hashlib.sha1(path.encode()).hexdigest()[:20]
+        self._files[token] = path
+        try:
+            version = int(os.path.getmtime(path))
+        except OSError:
+            version = 0
+        return f"http://127.0.0.1:{self.port}/img/{token}{Path(path).suffix}?v={version}"
+
+
+def _dialog(kind: str):
+    """Kompatibel mit pywebview 5 (OPEN_DIALOG) und 6 (FileDialog.OPEN)."""
+    fd = getattr(webview, "FileDialog", None)
+    return getattr(fd, kind) if fd else getattr(webview, f"{kind}_DIALOG")
+
+
+def _open(target: str):
+    if hasattr(os, "startfile"):
+        os.startfile(target)  # type: ignore[attr-defined]
+    else:
+        webbrowser.open(target)
+
+
+def _pretty_name(stem: str) -> str:
+    name = re.sub(r"[_\-.]+", " ", stem).strip()
+    return name.title() if name.islower() else name
+
+
+def _load_state() -> dict:
+    try:
+        state = json.loads(STATE_FILE.read_text("utf-8"))
+    except Exception:
+        state = {}
+    state.setdefault("user", {})
+    state.setdefault("manual", [])
+    state.setdefault("art", {})
+    state.setdefault("wishlist", {})
+    state.setdefault("settings", {"itad_key": "", "country": "DE", "cheapshark": True})
+    state["settings"].setdefault("sgdb_key", "")
+    if not state["settings"].get("update_repo"):
+        state["settings"]["update_repo"] = DEFAULT_UPDATE_REPO
+    if state.get("art_version") != ART_VERSION:
+        state["art"] = {}
+        state["art_version"] = ART_VERSION
+    return state
+
+
+class Api:
+    """Alle öffentlichen Methoden sind aus JavaScript über window.pywebview.api erreichbar."""
+
+    def __init__(self):
+        self._window = None
+        self._lock = threading.RLock()
+        self._state = _load_state()
+        self._games: dict[str, dict] = {}
+        self._art_running = False
+        self._maximized = False
+        self._images = ImageServer()
+        self._local_art: dict[str, dict] = {}
+        self._pending_update = None
+        self._wish_running = False
+        self._steaminfo = self._load_steaminfo()
+        self._info_lock = threading.Lock()
+        hw = self._state.get("hardware")
+        if not hw or not hw.get("detected") or time.time() - hw.get("at", 0) > 7 * 24 * 3600:
+            threading.Thread(target=self._detect_hw, daemon=True).start()
+        self._remote_update = None
+        self._deals = deals.Deals(lambda: self._state["settings"])
+        self._deals.rating_lookup = lambda appid: (self._steaminfo.get(str(appid)) or {}).get("rating")
+
+    # ------------------------------------------------------------------ intern
+    def _save(self):
+        with self._lock:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = STATE_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self._state, ensure_ascii=False, indent=1), "utf-8")
+            tmp.replace(STATE_FILE)
+
+    def _user(self, gid: str) -> dict:
+        return self._state["user"].setdefault(gid, {})
+
+    def _scan(self):
+        games = scanners.scan_all() + [dict(m) for m in self._state["manual"]]
+        with self._lock:
+            self._games = {g["id"]: g for g in games}
+        self._start_artwork()
+
+    def _local_steam(self, appid) -> dict:
+        if appid not in self._local_art:
+            self._local_art[appid] = artwork.local_steam_art(scanners._steam_root(), appid)
+        return self._local_art[appid]
+
+    def _art(self, g: dict):
+        user = self._state["user"].get(g["id"], {})
+        cover, hero = [], []
+        custom = user.get("custom_cover")
+        if custom and Path(custom).exists():
+            url = self._images.url(custom)
+            cover.append(url)
+            hero.append(url)
+        cached = self._state["art"].get(g["id"], {})
+        appid = (g.get("art") or {}).get("steam_appid") or cached.get("steam_appid")
+        if appid and g["source"] == "steam":
+            local = self._local_steam(appid)
+            cover += [self._images.url(p) for p in local["cover"]]
+            hero += [self._images.url(p) for p in local["hero"]]
+        cover += [u for u in cached.get("cover", []) if u not in cover]
+        hero += [u for u in cached.get("hero", []) if u not in hero]
+        if appid:
+            urls = artwork.steam_urls(appid)
+            cover += [u for u in urls["cover"] if u not in cover]
+            hero += [u for u in urls["hero"] if u not in hero]
+        return cover, hero
+
+    def _public(self, g: dict) -> dict:
+        user = self._state["user"].get(g["id"], {})
+        cover, hero = self._art(g)
+        return {
+            "id": g["id"],
+            "name": user.get("name") or g["name"],
+            "source": g["source"],
+            "installDir": g.get("install_dir", ""),
+            "favorite": bool(user.get("favorite")),
+            "hidden": bool(user.get("hidden")),
+            "lastPlayed": user.get("last_played"),
+            "playCount": user.get("play_count", 0),
+            "cover": cover,
+            "hero": hero,
+            "custom": bool(user.get("custom_cover")),
+            "manual": g["source"] == "manual",
+            "appid": (g.get("art") or {}).get("steam_appid") or self._state["art"].get(g["id"], {}).get("steam_appid"),
+        }
+
+    def _needs_art(self, g, now):
+        cached = self._state["art"].get(g["id"])
+        if not cached:
+            return True
+        if cached.get("cover"):
+            return False
+        return now - cached.get("checked", 0) > ART_RETRY_SECONDS
+
+    def _start_artwork(self):
+        if self._art_running:
+            return
+        now = time.time()
+        todo = [g for g in list(self._games.values()) if self._needs_art(g, now)]
+        if todo:
+            self._art_running = True
+            threading.Thread(target=self._artwork_worker, args=(todo,), daemon=True).start()
+
+    def _artwork_worker(self, todo):
+        try:
+            sgdb_key = self._state["settings"].get("sgdb_key", "")
+            # 1) Alle Steam-Spiele auf einmal über die Store-API
+            steam_games = [g for g in todo if (g.get("art") or {}).get("steam_appid")]
+            if steam_games:
+                assets = artwork.steam_store_assets([g["art"]["steam_appid"] for g in steam_games])
+                for g in steam_games:
+                    info = dict(assets.get(str(g["art"]["steam_appid"]), {"cover": [], "hero": []}))
+                    local = self._local_steam(g["art"]["steam_appid"])
+                    if sgdb_key and not info.get("cover") and not local["cover"]:
+                        extra = artwork.sgdb_art(sgdb_key, g["name"], g["art"]["steam_appid"])
+                        info["cover"] = info.get("cover", []) + extra.get("cover", [])
+                        info["hero"] = info.get("hero", []) + extra.get("hero", [])
+                    if local["cover"]:
+                        info.setdefault("cover", [])
+                        info["local"] = True
+                    info["checked"] = time.time()
+                    with self._lock:
+                        self._state["art"][g["id"]] = info
+                self._save()
+                self._notify()
+            # 2) Alle anderen Spiele einzeln (Name-Suche, GOG, SteamGridDB)
+            others = [g for g in todo if g not in steam_games]
+            for i, g in enumerate(others):
+                name = self._state["user"].get(g["id"], {}).get("name") or g["name"]
+                info = artwork.lookup(g, name, sgdb_key)
+                info["checked"] = time.time()
+                with self._lock:
+                    self._state["art"][g["id"]] = info
+                if (i + 1) % 4 == 0 or i == len(others) - 1:
+                    self._save()
+                    self._notify()
+                time.sleep(0.2)
+        finally:
+            self._art_running = False
+
+    def _notify(self):
+        if self._window:
+            try:
+                self._window.evaluate_js("window.lumen && window.lumen.refresh()")
+            except Exception:
+                pass
+
+    def _pick_file(self, file_types):
+        result = self._window.create_file_dialog(_dialog("OPEN"), allow_multiple=False, file_types=file_types)
+        if not result:
+            return None
+        return Path(result[0] if isinstance(result, (list, tuple)) else result)
+
+    # ------------------------------------------------------------------ Bibliothek
+    def get_library(self):
+        if not self._games:
+            self._scan()
+        with self._lock:
+            return {"games": [self._public(g) for g in self._games.values()]}
+
+    def rescan(self):
+        self._scan()
+        return self.get_library()
+
+    def launch(self, gid):
+        g = self._games.get(gid)
+        if not g:
+            return {"ok": False, "error": "Spiel nicht gefunden"}
+        launch = g["launch"]
+        try:
+            if launch["type"] in ("uri", "file"):
+                _open(launch["target"])
+            else:
+                exe = launch["target"]
+                cwd = launch.get("cwd") or ""
+                if not cwd or not Path(cwd).is_dir():
+                    cwd = str(Path(exe).parent)
+                args = launch.get("args") or ""
+                if os.name == "nt":
+                    subprocess.Popen(f'"{exe}" {args}'.strip(), cwd=cwd,
+                                     creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+                else:
+                    subprocess.Popen([exe, *args.split()], cwd=cwd)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+        user = self._user(gid)
+        user["last_played"] = time.time()
+        user["play_count"] = user.get("play_count", 0) + 1
+        self._save()
+        return {"ok": True, "lastPlayed": user["last_played"], "playCount": user["play_count"]}
+
+    def toggle_favorite(self, gid):
+        user = self._user(gid)
+        user["favorite"] = not user.get("favorite")
+        self._save()
+        return user["favorite"]
+
+    def set_hidden(self, gid, hidden):
+        self._user(gid)["hidden"] = bool(hidden)
+        self._save()
+        return bool(hidden)
+
+    def rename_game(self, gid, name):
+        name = (name or "").strip()
+        user = self._user(gid)
+        if name:
+            user["name"] = name
+        else:
+            user.pop("name", None)
+        self._state["art"].pop(gid, None)  # mit neuem Namen nochmal nach Cover suchen
+        self._save()
+        self._start_artwork()
+        return self._public(self._games[gid])
+
+    def add_game(self):
+        path = self._pick_file(("Spiele & Verknüpfungen (*.exe;*.lnk;*.url;*.bat)", "Alle Dateien (*.*)"))
+        if not path:
+            return None
+        g = {
+            "id": "manual:" + uuid.uuid4().hex[:10],
+            "name": _pretty_name(path.stem),
+            "source": "manual",
+            "install_dir": str(path.parent),
+            "launch": {"type": "exe" if path.suffix.lower() == ".exe" else "file",
+                       "target": str(path), "cwd": str(path.parent)},
+            "art": {},
+        }
+        with self._lock:
+            self._state["manual"].append(g)
+            self._games[g["id"]] = g
+        self._save()
+        self._start_artwork()
+        return self._public(g)
+
+    def remove_game(self, gid):
+        """Eigene Spiele werden gelöscht, Store-Spiele nur ausgeblendet."""
+        if gid.startswith("manual:"):
+            with self._lock:
+                self._state["manual"] = [m for m in self._state["manual"] if m["id"] != gid]
+                self._games.pop(gid, None)
+                self._state["user"].pop(gid, None)
+            self._save()
+            return True
+        self.set_hidden(gid, True)
+        return True
+
+    def set_cover(self, gid):
+        src = self._pick_file(("Bilder (*.jpg;*.jpeg;*.png;*.webp;*.gif)",))
+        if not src:
+            return None
+        COVER_DIR.mkdir(parents=True, exist_ok=True)
+        dst = COVER_DIR / (re.sub(r"\W", "_", gid) + src.suffix.lower())
+        for old in COVER_DIR.glob(re.sub(r"\W", "_", gid) + ".*"):
+            old.unlink(missing_ok=True)
+        shutil.copyfile(src, dst)
+        self._user(gid)["custom_cover"] = str(dst)
+        self._save()
+        return self._public(self._games[gid])
+
+    def refind_art(self, gid):
+        self._state["art"].pop(gid, None)
+        g = self._games.get(gid)
+        if g and (g.get("art") or {}).get("steam_appid"):
+            self._local_art.pop(g["art"]["steam_appid"], None)
+        self._save()
+        self._start_artwork()
+        return True
+
+    def reset_cover(self, gid):
+        self._user(gid).pop("custom_cover", None)
+        self._save()
+        return self._public(self._games[gid])
+
+    def open_folder(self, gid):
+        g = self._games.get(gid)
+        folder = g and g.get("install_dir")
+        if not folder or not Path(folder).exists():
+            return {"ok": False, "error": "Ordner nicht gefunden"}
+        _open(folder)
+        return {"ok": True}
+
+    # ------------------------------------------------------------------ Preisvergleich
+    def _deal_call(self, fn, *args):
+        try:
+            return {"ok": True, **fn(*args)}
+        except deals.DealError as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception as exc:
+            return {"ok": False, "error": f"Unerwarteter Fehler: {exc}"}
+
+    def deals_search(self, filters):
+        return self._deal_call(self._deals.search, filters)
+
+    def deals_free(self):
+        return self._deal_call(self._deals.free)
+
+    def deals_game(self, key):
+        res = self._deal_call(self._deals.game, key)
+        if res.get("ok"):
+            req = res.get("requirements") or {}
+            appid = res.get("appid")
+            if appid:
+                res["perf"] = self.perf_detail(appid).get("perf")
+            elif req.get("minimum") or req.get("recommended"):
+                res["perf"] = perf.evaluate(self._system(), perf.parse_requirements(req.get("minimum")),
+                                            perf.parse_requirements(req.get("recommended")))
+        return res
+
+    def deals_tags(self):
+        return deals.tag_list()
+
+    def open_url(self, url):
+        if isinstance(url, str) and url.startswith(("https://", "http://")):
+            webbrowser.open(url)
+            return True
+        return False
+
+    # ------------------------------------------------------------------ Einstellungen
+    def get_settings(self):
+        s = self._state["settings"]
+        return {"itadKey": s.get("itad_key", ""), "sgdbKey": s.get("sgdb_key", ""),
+                "country": self._deals.country, "currency": self._deals.currency,
+                "cheapshark": bool(s.get("cheapshark", True)), "sources": self._deals.sources()}
+
+    def save_settings(self, values):
+        key = (values.get("itadKey") or "").strip()
+        country = (values.get("country") or "DE").upper()[:2]
+        if key:
+            try:
+                self._deals.test_key(key)
+            except deals.DealError as exc:
+                return {"ok": False, "error": str(exc)}
+        sgdb = (values.get("sgdbKey") or "").strip()
+        if sgdb and sgdb != self._state["settings"].get("sgdb_key") and not artwork.test_sgdb_key(sgdb):
+            return {"ok": False, "error": "Der SteamGridDB-Key wurde abgelehnt. Bitte prüfen."}
+        sgdb_changed = sgdb != self._state["settings"].get("sgdb_key", "")
+        self._state["settings"].update({"itad_key": key, "country": country, "sgdb_key": sgdb,
+                                        "cheapshark": bool(values.get("cheapshark", True))})
+        if sgdb_changed:  # mit neuem Key alle Spiele ohne Cover neu suchen
+            self._state["art"] = {k: v for k, v in self._state["art"].items() if v.get("cover")}
+            self._start_artwork()
+        self._deals.clear_cache()
+        self._save()
+        return {"ok": True, **self.get_settings()}
+
+    # ------------------------------------------------------------------ Leistung & Bewertungen
+    def _detect_hw(self):
+        hw = perf.detect_hardware()
+        hw["at"] = time.time()
+        if hw.get("detected"):
+            self._state["hardware"] = hw
+            self._save()
+            if self._window:
+                try:
+                    self._window.evaluate_js("window.lumen && window.lumen.systemUpdated && window.lumen.systemUpdated()")
+                except Exception:
+                    pass
+        return hw
+
+    def _system(self):
+        return perf.system_profile(self._state.get("hardware") or {}, self._state["settings"].get("hw_override"))
+
+    def system_info(self):
+        hw = self._state.get("hardware") or {}
+        return {"profile": self._system(), "gpus": hw.get("gpus", []), "override": self._state["settings"].get("hw_override") or {},
+                "detectedCpu": hw.get("cpu"), "detectedGpu": hw.get("gpu"), "detectedRam": hw.get("ram_gb")}
+
+    def system_redetect(self):
+        self._detect_hw()
+        return self.system_info()
+
+    def system_set_override(self, values):
+        values = values or {}
+        self._state["settings"]["hw_override"] = {
+            "cpu": (values.get("cpu") or "").strip(), "gpu": (values.get("gpu") or "").strip(),
+            "ram_gb": values.get("ram_gb") or None,
+        }
+        self._save()
+        return self.system_info()
+
+    def _load_steaminfo(self):
+        try:
+            return json.loads(STEAMINFO_FILE.read_text("utf-8"))
+        except Exception:
+            return {}
+
+    def _save_steaminfo(self):
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            STEAMINFO_FILE.write_text(json.dumps(self._steaminfo, ensure_ascii=False), "utf-8")
+        except Exception:
+            pass
+
+    def _steam_info(self, appid):
+        appid = str(appid)
+        hit = self._steaminfo.get(appid)
+        if hit and time.time() - hit.get("at", 0) < STEAMINFO_TTL:
+            return hit
+        try:
+            info = deals.steam_info(appid)
+        except deals.DealError:
+            return hit
+        info["at"] = time.time()
+        with self._info_lock:
+            self._steaminfo[appid] = info
+        return info
+
+    def _perf_for(self, info):
+        if not info:
+            return None
+        return perf.evaluate(self._system(), perf.parse_requirements(info.get("minimum")),
+                             perf.parse_requirements(info.get("recommended")))
+
+    def perf_batch(self, appids):
+        out = {}
+        changed = False
+        for appid in (appids or [])[:12]:
+            if not appid:
+                continue
+            had = str(appid) in self._steaminfo
+            info = self._steam_info(appid)
+            changed |= not had and bool(info)
+            ev = self._perf_for(info)
+            out[str(appid)] = {"level": ev["level"] if ev else "unknown", "title": ev["title"] if ev else "",
+                               "rating": (info or {}).get("rating")}
+        if changed:
+            self._save_steaminfo()
+        return out
+
+    def perf_detail(self, appid):
+        info = self._steam_info(appid)
+        if info and str(appid) not in self._steaminfo:
+            pass
+        self._save_steaminfo()
+        return {"perf": self._perf_for(info), "rating": (info or {}).get("rating"),
+                "metacritic": (info or {}).get("metacritic"), "system": self._system()}
+
+    # ------------------------------------------------------------------ Wunschliste
+    WISH_INTERVAL = 6 * 3600
+
+    def _wish_public(self, w):
+        best = w.get("best")
+        hist = w.get("history") or []
+        first = hist[0][1] if hist else None
+        target = w.get("target")
+        return {
+            "key": w["key"], "title": w["title"], "images": w.get("images", []), "tags": w.get("tags", []),
+            "kinds": w.get("kinds", ["store"]), "added": w.get("added"), "target": target, "best": best,
+            "history": hist[-30:], "checked": w.get("checked"),
+            "hit": bool(best and target is not None and best["price"] <= target),
+            "change": round(best["price"] - first, 2) if best and first is not None else None,
+            "lowest": min((h[1] for h in hist), default=None),
+        }
+
+    def wishlist(self):
+        items = [self._wish_public(w) for w in self._state["wishlist"].values()]
+        items.sort(key=lambda w: -(w["added"] or 0))
+        return {"items": items, "checking": self._wish_running}
+
+    def wishlist_keys(self):
+        return list(self._state["wishlist"].keys())
+
+    def wishlist_toggle(self, key, preview=None):
+        wl = self._state["wishlist"]
+        if key in wl:
+            wl.pop(key)
+            self._save()
+            return {"ok": True, "on": False}
+        e = self._deals.entry(key) or preview
+        if not e:
+            return {"ok": False, "error": "Spiel nicht gefunden – bitte erneut suchen."}
+        best = e.get("best")
+        wl[key] = {
+            "key": key, "title": e["title"], "images": e.get("images", [])[:4], "tags": e.get("tags", []),
+            "kinds": e.get("kinds", ["store"]), "ids": e.get("ids", {}), "added": time.time(), "target": None,
+            "best": best, "checked": time.time() if best else None,
+            "history": [[int(time.time()), best["price"]]] if best else [],
+        }
+        self._save()
+        threading.Thread(target=self._wish_refresh, args=([key],), daemon=True).start()
+        return {"ok": True, "on": True}
+
+    def wishlist_set_target(self, key, target):
+        w = self._state["wishlist"].get(key)
+        if not w:
+            return None
+        try:
+            w["target"] = round(float(target), 2) if target not in (None, "") else None
+        except (TypeError, ValueError):
+            w["target"] = None
+        self._save()
+        return self._wish_public(w)
+
+    def wishlist_refresh(self):
+        if self._wish_running:
+            return {"ok": True, "running": True}
+        threading.Thread(target=self._wish_refresh, daemon=True).start()
+        return {"ok": True, "running": True}
+
+    def _wish_refresh(self, keys=None):
+        if self._wish_running and keys is None:
+            return
+        if keys is None:
+            self._wish_running = True
+        alerts = []
+        try:
+            for key in list(keys or self._state["wishlist"].keys()):
+                w = self._state["wishlist"].get(key)
+                if not w:
+                    continue
+                try:
+                    if not self._deals.entry(key):  # nach Neustart: erst per Titel suchen
+                        self._deals.search({"query": w["title"], "scope": "shops"})
+                    if not self._deals.entry(key):
+                        self._deals.search({"query": w["title"], "scope": "all"})
+                    if not self._deals.entry(key):
+                        continue
+                    detail = self._deals.game(key)
+                except Exception:
+                    continue
+                best = detail.get("best")
+                old = w.get("best")
+                w["checked"] = time.time()
+                if not best:
+                    continue
+                w["best"] = best
+                hist = w.setdefault("history", [])
+                if not hist or hist[-1][1] != best["price"] or time.time() - hist[-1][0] > 86400:
+                    hist.append([int(time.time()), best["price"]])
+                    del hist[:-60]
+                if old and best["price"] < old["price"] - 0.009:
+                    alerts.append({"key": key, "title": w["title"], "type": "drop", "price": best["price"],
+                                   "old": old["price"], "currency": best.get("currency"), "shop": best["shop"]})
+                if w.get("target") is not None and best["price"] <= w["target"] and \
+                        not (old and old["price"] <= w["target"]):
+                    alerts.append({"key": key, "title": w["title"], "type": "target", "price": best["price"],
+                                   "currency": best.get("currency"), "shop": best["shop"]})
+                time.sleep(0.3)
+            self._state["wish_checked"] = time.time()
+            self._save()
+        finally:
+            if keys is None:
+                self._wish_running = False
+        if self._window:
+            try:
+                self._window.evaluate_js(f"window.lumen && window.lumen.wishlistUpdated({json.dumps(alerts)})")
+            except Exception:
+                pass
+
+    def _wish_scheduler(self):
+        time.sleep(8)
+        while True:
+            if self._state["wishlist"] and time.time() - self._state.get("wish_checked", 0) > self.WISH_INTERVAL:
+                self._wish_refresh()
+            time.sleep(600)
+
+    # ------------------------------------------------------------------ Updates
+    def update_info(self):
+        return {"version": VERSION, "repo": self._state["settings"].get("update_repo", ""),
+                "frozen": updater.is_frozen()}
+
+    def update_set_repo(self, repo):
+        self._state["settings"]["update_repo"] = (repo or "").strip()
+        self._save()
+        return True
+
+    def _prepare(self, zip_path):
+        info = updater.inspect_zip(zip_path)
+        self._pending_update = info
+        newer = updater.parse_version(info["version"]) > updater.parse_version(VERSION)
+        return {"ok": True, "version": info["version"], "current": VERSION, "newer": newer}
+
+    def update_pick_zip(self):
+        path = self._pick_file(("Lumen-Update (*.zip)",))
+        if not path:
+            return None
+        try:
+            return self._prepare(str(path))
+        except updater.UpdateError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def update_check(self):
+        repo = self._state["settings"].get("update_repo", "")
+        if not repo:
+            return {"ok": False, "error": "Kein GitHub-Repo eingetragen."}
+        try:
+            info = updater.check_github(repo)
+        except updater.UpdateError as exc:
+            return {"ok": False, "error": str(exc)}
+        self._remote_update = info
+        newer = updater.parse_version(info["version"]) > updater.parse_version(VERSION)
+        return {"ok": True, "version": info["version"], "current": VERSION, "newer": newer, "notes": info["notes"]}
+
+    def update_download(self):
+        if not self._remote_update:
+            return {"ok": False, "error": "Bitte zuerst nach Updates suchen."}
+        try:
+            return self._prepare(updater.download(self._remote_update["url"]))
+        except updater.UpdateError as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception:
+            return {"ok": False, "error": "Download fehlgeschlagen. Bist du online?"}
+
+    def update_install(self):
+        if not self._pending_update:
+            return {"ok": False, "error": "Kein Update ausgewählt."}
+        try:
+            self._save()
+            result = updater.install(self._pending_update, DATA_DIR / "backups")
+        except updater.UpdateError as exc:
+            return {"ok": False, "error": str(exc)}
+        self._pending_update = None
+
+        def relaunch():
+            updater.restart()
+            time.sleep(0.4)
+            self._window.destroy()
+        threading.Timer(1.2, relaunch).start()
+        return {"ok": True, **result}
+
+    # ------------------------------------------------------------------ Fenster
+    def win_minimize(self):
+        self._window.minimize()
+
+    def win_toggle_maximize(self):
+        if self._maximized:
+            self._window.restore()
+        else:
+            self._window.maximize()
+        self._maximized = not self._maximized
+
+    def win_close(self):
+        self._window.destroy()
+
+
+def main():
+    api = Api()
+    window = webview.create_window(
+        APP_NAME,
+        url="ui/index.html",
+        js_api=api,
+        width=1380,
+        height=860,
+        min_size=(1000, 640),
+        frameless=True,
+        easy_drag=False,
+        background_color="#0a0b10",
+    )
+    api._window = window
+    threading.Thread(target=api._wish_scheduler, daemon=True).start()
+    webview.start(http_server=True, debug=os.environ.get("LUMEN_DEBUG") == "1")
+
+
+def _report_crash(exc: BaseException):
+    """Schreibt den Fehler in eine Logdatei und zeigt ihn in einem Fenster an – statt still abzustürzen."""
+    import traceback
+    text = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    log = DATA_DIR / "lumen_fehler.log"
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        log.write_text(f"Lumen {VERSION} – {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n{text}", "utf-8")
+    except Exception:
+        pass
+    msg = (f"Lumen konnte nicht starten.\n\n{type(exc).__name__}: {exc}\n\n"
+           f"Details stehen in:\n{log}\n\nSchick diese Datei oder einen Screenshot an Claude.")
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, msg, "Lumen – Fehler", 0x10)
+    except Exception:
+        print(msg, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # noqa: BLE001
+        _report_crash(exc)
+        raise SystemExit(1)

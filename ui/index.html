@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumen</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="titlebar">
+      <div class="brand pywebview-drag-region"><span class="logo"></span>Lumen</div>
+      <div class="drag pywebview-drag-region"></div>
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="text" placeholder="Bibliothek durchsuchen" autocomplete="off" spellcheck="false">
+        <kbd>Strg K</kbd>
+      </label>
+      <div class="drag pywebview-drag-region"></div>
+      <div class="win">
+        <button data-win="win_minimize" title="Minimieren"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+        <button data-win="win_toggle_maximize" title="Maximieren"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg></button>
+        <button data-win="win_close" class="close" title="Schließen"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <div class="nav-pill" id="nav-pill"></div>
+      <nav id="nav"></nav>
+      <div class="sidebar-foot">
+        <button class="side-action" id="btn-add"><span class="ico" data-icon="plus"></span><span class="label">Spiel hinzufügen</span></button>
+        <button class="side-action" id="btn-rescan"><span class="ico" data-icon="refresh"></span><span class="label">Neu scannen</span></button>
+        <button class="side-action" id="btn-update"><span class="ico" data-icon="download"></span><span class="label">Updates</span><span class="upd-dot" id="upd-dot" hidden></span></button>
+        <button class="side-action" id="btn-settings"><span class="ico" data-icon="gear"></span><span class="label">Einstellungen</span></button>
+      </div>
+    </aside>
+
+    <main class="content" id="content">
+      <section class="shop" id="shop" hidden>
+        <div class="shop-hero">
+          <span class="eyebrow">Preisvergleich &amp; Entdecken</span>
+          <h1>Jedes Spiel. Bester Preis.</h1>
+          <p>Echte Preise von Steam, GOG und Epic – dazu Indie-Perlen von itch.io, Free-to-Play-Spiele, Gratis-Aktionen und Open-Source-Spiele von GitHub.</p>
+          <div class="scope" id="scope">
+            <span class="scope-thumb" id="scope-thumb"></span>
+            <button type="button" data-scope="all" class="on">Alles</button>
+            <button type="button" data-scope="shops">Shops</button>
+            <button type="button" data-scope="indie">Indie &amp; Gratis</button>
+            <button type="button" data-scope="opensource">Open Source</button>
+          </div>
+          <form class="shop-search" id="shop-form">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="shop-q" type="text" placeholder="Spiel suchen – oder einfach Filter wählen" autocomplete="off" spellcheck="false">
+            <button type="button" class="clear-q" id="shop-clear" title="Leeren" hidden><span data-icon="close"></span></button>
+            <button type="submit">Suchen</button>
+          </form>
+          <div class="filters">
+            <div class="chip-row">
+              <button class="chip" data-price="free"><span data-icon="gift"></span>Kostenlos</button>
+              <button class="chip" data-sale><span data-icon="tag"></span>Im Angebot</button>
+              <span class="sep"></span>
+              <button class="chip" data-price="5">bis 5</button>
+              <button class="chip" data-price="10">bis 10</button>
+              <button class="chip" data-price="20">bis 20</button>
+              <button class="chip" data-price="30">bis 30</button>
+              <span class="sep"></span>
+              <button class="chip" data-rating="70"><span data-icon="star2"></span>70 %+</button>
+              <button class="chip" data-rating="80">80 %+</button>
+              <button class="chip" data-rating="90">90 %+</button>
+              <span class="sep"></span>
+              <button class="chip perf-chip" data-perf><span data-icon="cpu"></span>Läuft auf meinem PC</button>
+              <span class="spacer"></span>
+              <label class="select"><span>Sortieren</span>
+                <select id="f-sort">
+                  <option value="relevance">Relevanz</option>
+                  <option value="price">Preis aufsteigend</option>
+                  <option value="discount">Höchster Rabatt</option>
+                  <option value="rating">Beste Bewertung</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </label>
+            </div>
+            <div class="chip-row tags" id="tag-row"></div>
+          </div>
+          <div class="sources" id="sources"></div>
+        </div>
+
+        <section id="free-sec" hidden>
+          <div class="section-head"><h2>Gerade gratis</h2><span class="count">bei Epic Games</span></div>
+          <div class="free-row" id="free-row"></div>
+        </section>
+
+        <div class="section-head">
+          <h2 id="shop-title">Top-Deals gerade</h2>
+          <span class="count" id="shop-count"></span>
+          <div class="spacer"></div>
+          <button class="link-btn" id="f-reset" hidden>Filter zurücksetzen</button>
+        </div>
+        <div class="deal-grid" id="deal-grid"></div>
+        <div class="empty" id="shop-empty" hidden>
+          <div class="empty-ico" data-icon="tag"></div>
+          <h3 id="shop-empty-title"></h3>
+          <p id="shop-empty-text"></p>
+        </div>
+      </section>
+      <section class="wish" id="wishlist" hidden>
+        <div class="wish-hero">
+          <div>
+            <span class="eyebrow">Wunschliste</span>
+            <h1>Dein Preisalarm.</h1>
+            <p>Lumen prüft die Preise deiner Wunschspiele alle paar Stunden und meldet sich, wenn sie fallen oder deinen Wunschpreis erreichen.</p>
+          </div>
+          <div class="wish-stats" id="wish-stats"></div>
+        </div>
+        <div class="section-head">
+          <h2>Gemerkte Spiele</h2>
+          <span class="count" id="wish-count"></span>
+          <div class="spacer"></div>
+          <span class="count" id="wish-checked"></span>
+          <button class="btn-ghost sm" id="wish-refresh"><span data-icon="refresh"></span>Preise prüfen</button>
+        </div>
+        <div class="wish-list" id="wish-list"></div>
+        <div class="empty" id="wish-empty" hidden>
+          <div class="empty-ico" data-icon="heart"></div>
+          <h3>Noch nichts auf der Wunschliste</h3>
+          <p>Tippe im Preisvergleich auf das Herz bei einem Spiel – dann behält Lumen den Preis für dich im Auge.</p>
+          <button class="btn-primary" id="wish-goshop" style="margin-top:18px">Zum Preisvergleich</button>
+        </div>
+      </section>
+      <section class="continue" id="continue">
+        <h2>Weiterspielen</h2>
+        <div class="continue-row" id="continue-row"></div>
+      </section>
+      <section id="library">
+        <div class="section-head">
+          <h2 id="grid-title">Alle Spiele</h2>
+          <span class="count" id="grid-count"></span>
+          <div class="spacer"></div>
+          <div class="seg" id="sort">
+            <button data-sort="name" class="on">A–Z</button>
+            <button data-sort="recent">Zuletzt</button>
+          </div>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="empty" hidden>
+          <div class="empty-ico" data-icon="search"></div>
+          <h3 id="empty-title">Keine Spiele gefunden</h3>
+          <p id="empty-text">Probier einen anderen Suchbegriff.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="detail" id="detail" hidden>
+    <div class="detail-bg"><img id="d-hero" alt=""></div>
+    <div class="detail-shade"></div>
+    <button class="icon-btn detail-close" id="d-close" title="Schließen (Esc)"><span data-icon="close"></span></button>
+    <div class="detail-body">
+      <div class="detail-cover" id="d-cover"></div>
+      <div class="detail-info">
+        <span class="badge" id="d-source"></span>
+        <h1 id="d-title" spellcheck="false"></h1>
+        <div class="detail-meta" id="d-meta"></div>
+        <div class="detail-extra" id="d-extra"></div>
+        <div class="detail-actions">
+          <button class="btn-play" id="d-play"><span data-icon="play"></span>Spielen</button>
+          <button class="icon-btn lg" id="d-fav" title="Favorit"><span data-icon="star"></span></button>
+          <button class="icon-btn lg" id="d-more" title="Mehr"><span data-icon="more"></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="deal-modal" hidden>
+    <div class="modal-card deal-card-lg">
+      <div class="deal-banner" id="dm-banner"></div>
+      <button class="icon-btn modal-close" data-close><span data-icon="close"></span></button>
+      <div class="deal-head">
+        <div class="deal-title-row">
+          <h2 id="dm-title"></h2>
+          <button type="button" class="wish-btn" id="dm-wish"><span data-icon="heart"></span><span class="wl">Merken</span></button>
+        </div>
+        <div class="deal-sub" id="dm-sub"></div>
+      </div>
+      <div class="deal-links" id="dm-links"></div>
+      <div class="ratings" id="dm-ratings"></div>
+      <div class="perf-slot" id="dm-perf"></div>
+      <p class="deal-desc" id="dm-desc" hidden></p>
+      <div class="deal-tags" id="dm-tags"></div>
+      <div class="offer-list" id="dm-offers"></div>
+      <div class="deal-foot" id="dm-foot"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="settings-modal" hidden>
+    <form class="modal-card settings-card" id="settings-form">
+      <button type="button" class="icon-btn modal-close" data-close><span data-icon="close"></span></button>
+      <h2>Einstellungen</h2>
+      <p class="muted">Cover &amp; Bilder</p>
+      <label class="field">
+        <span>SteamGridDB API-Key <em>(optional, kostenlos – findet Cover für fast jedes Spiel)</em></span>
+        <input id="set-sgdb" type="password" placeholder="Key hier einfügen" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint">Ohne Key nutzt Lumen den Steam-Bildcache auf deinem PC, die Steam- und GOG-Datenbank.
+        Mit Key kommen Community-Cover für Epic-, Ubisoft- und eigene Spiele dazu.
+        <button type="button" class="link-btn" id="set-sgdb-howto">Key holen</button></p>
+      <p class="muted section-gap">Dein PC <em class="hint">(automatisch erkannt – unten nur ausfüllen, falls etwas falsch ist)</em></p>
+      <div class="sys-box" id="sys-box"></div>
+      <div class="sys-grid">
+        <label class="field"><span>Grafikkarte</span><input id="sys-gpu" type="text" placeholder="z. B. RTX 3070" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>Prozessor</span><input id="sys-cpu" type="text" placeholder="z. B. Ryzen 5 5600X" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>RAM (GB)</span><input id="sys-ram" type="number" min="1" placeholder="16"></label>
+      </div>
+      <button type="button" class="link-btn" id="sys-redetect">Hardware neu erkennen</button>
+      <p class="muted section-gap">Preisvergleich</p>
+      <label class="field">
+        <span>Land / Währung</span>
+        <select id="set-country">
+          <option value="DE">Deutschland (€)</option>
+          <option value="AT">Österreich (€)</option>
+          <option value="CH">Schweiz (CHF)</option>
+          <option value="NL">Niederlande (€)</option>
+          <option value="GB">Großbritannien (£)</option>
+          <option value="US">USA ($)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>IsThereAnyDeal API-Key <em>(optional, kostenlos)</em></span>
+        <input id="set-key" type="password" placeholder="Key hier einfügen" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint">Steam, GOG und Epic liefern immer echte Preise in deiner Währung. Mit dem kostenlosen Key kommen über 50 weitere offizielle Shops (Humble, Fanatical, Gamesplanet …) mit echten Preisen dazu.
+        <button type="button" class="link-btn" id="set-howto">So bekommst du einen Key</button></p>
+      <label class="check">
+        <input type="checkbox" id="set-cs">
+        <span><b>Zusätzliche Shops über CheapShark</b><br>Preise werden aus US-Dollar umgerechnet und mit ≈ markiert – nur als grobe Orientierung.</span>
+      </label>
+      <div class="settings-error" id="set-error" hidden></div>
+      <div class="settings-actions">
+        <button type="button" class="btn-ghost" data-close>Abbrechen</button>
+        <button type="submit" class="btn-primary" id="set-save">Speichern</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal" id="update-modal" hidden>
+    <div class="modal-card update-card">
+      <button type="button" class="icon-btn modal-close" data-close><span data-icon="close"></span></button>
+      <div class="upd-hero"><span data-icon="download"></span></div>
+      <h2>Updates</h2>
+      <p class="muted">Installiert: <b id="upd-current"></b></p>
+      <div class="upd-status" id="upd-status" hidden></div>
+      <div class="upd-actions" id="upd-actions">
+        <button type="button" class="btn-primary" id="upd-zip"><span data-icon="folder"></span>Update aus ZIP installieren …</button>
+        <button type="button" class="btn-ghost" id="upd-check"><span data-icon="refresh"></span>Online nach Updates suchen</button>
+      </div>
+      <p class="hint">Neue Version als ZIP bekommen? Einfach oben auswählen – Lumen installiert sie, behält alle deine Daten und startet neu.
+        Vorher wird automatisch ein Backup angelegt.</p>
+      <details class="upd-adv" id="upd-adv">
+        <summary>Automatisch über GitHub aktualisieren</summary>
+        <p class="hint">Liegt Lumen in einem GitHub-Repository, sucht es dort beim Start nach neuen Versionen (Releases oder version.py im main-Branch).</p>
+        <div class="upd-repo">
+          <input id="upd-repo" type="text" placeholder="nutzer/lumen" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn-ghost" id="upd-repo-save">Speichern</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="menu" id="menu" hidden></div>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
