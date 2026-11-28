@@ -300,6 +300,41 @@ def steam_info(appid):
             "metacritic": (d.get("metacritic") or {}).get("score"), "name": d.get("name")}
 
 
+def steam_wishlist(steamid):
+    """Öffentliche Steam-Wunschliste: [(appid, date_added)]."""
+    data = _request("https://api.steampowered.com/IWishlistService/GetWishlist/v1/?" +
+                    urllib.parse.urlencode({"steamid": steamid}))
+    items = (data.get("response") or {}).get("items") or []
+    return [(str(i["appid"]), i.get("date_added")) for i in items if i.get("appid")]
+
+
+def steam_items(appids):
+    """Name + Bild für viele Steam-Spiele auf einmal (Store-API, kein Key nötig)."""
+    out = {}
+    appids = [str(a) for a in appids]
+    for i in range(0, len(appids), 50):
+        chunk = appids[i:i + 50]
+        payload = {"ids": [{"appid": int(a)} for a in chunk], "context": {"language": "german", "country_code": "DE"},
+                   "data_request": {"include_assets": True}}
+        try:
+            data = _request("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?" +
+                            urllib.parse.urlencode({"input_json": json.dumps(payload)}), timeout=20)
+        except DealError:
+            continue
+        for it in (data.get("response") or {}).get("store_items") or []:
+            appid = str(it.get("appid") or it.get("id") or "")
+            name = it.get("name")
+            if not appid or not name:
+                continue
+            assets = it.get("assets") or {}
+            fmt = assets.get("asset_url_format")
+            imgs = []
+            if fmt and assets.get("header"):
+                imgs.append("https://shared.cloudflare.steamstatic.com/store_item_assets/" + fmt.replace("${FILENAME}", assets["header"]))
+            out[appid] = {"name": name, "images": imgs + steam_images(appid)}
+    return out
+
+
 # =========================================================================== GOG
 def _gog_amount(m):
     try:

@@ -176,6 +176,7 @@ function visibleGames() {
   let list = state.games.filter((g) => (state.view === 'hidden' ? g.hidden : !g.hidden));
   if (state.view === 'favorites') list = list.filter((g) => g.favorite);
   if (state.view === 'recent') list = list.filter((g) => g.lastPlayed);
+  if (state.view === 'backlog') list = list.filter((g) => !g.lastPlayed && !g.playtime);
   if (SOURCES[state.view]) list = list.filter((g) => g.source === state.view);
   const q = norm(state.query);
   if (q) list = list.filter((g) => norm(g.name).includes(q) || norm(SOURCES[g.source]?.label).startsWith(q));
@@ -190,7 +191,7 @@ function visibleGames() {
 }
 
 /* ======================================================================= Rendering */
-const VIEW_TITLES = { all: 'Alle Spiele', favorites: 'Favoriten', recent: 'Zuletzt gespielt', hidden: 'Ausgeblendet' };
+const VIEW_TITLES = { all: 'Alle Spiele', favorites: 'Favoriten', recent: 'Zuletzt gespielt', backlog: 'Noch nicht gespielt', hidden: 'Ausgeblendet' };
 
 function renderNav() {
   const vis = state.games.filter((g) => !g.hidden);
@@ -203,6 +204,7 @@ function renderNav() {
     ${item('all', 'Alle Spiele', icon('grid'), vis.length)}
     ${item('favorites', 'Favoriten', icon('star'), vis.filter((g) => g.favorite).length)}
     ${item('recent', 'Zuletzt gespielt', icon('clock'), vis.filter((g) => g.lastPlayed).length)}
+    ${item('backlog', 'Noch nicht gespielt', icon('gamepad'), vis.filter((g) => !g.lastPlayed && !g.playtime).length)}
   </div>`;
   const stores = Object.entries(SOURCES)
     .map(([id, s]) => [id, s, vis.filter((g) => g.source === id).length])
@@ -1263,6 +1265,25 @@ function bindWishEvents() {
     wish.checking = true; renderWishlist();
     toast('Prüfe alle Preise … das dauert einen Moment', 'refresh');
   };
+  const doImport = async (steamid) => {
+    const btn = $('#wish-import');
+    btn.classList.add('spin'); btn.disabled = true;
+    toast('Hole deine Steam-Wunschliste …', 'download');
+    const r = await api('wishlist_import_steam', steamid || null).catch((err) => ({ ok: false, error: String(err) }));
+    btn.classList.remove('spin'); btn.disabled = false;
+    if (!r.ok) {
+      $('#wish-import-msg').textContent = r.error;
+      $('#wish-import-row').hidden = !r.needId;
+      if (!r.needId) toast(r.error, 'alert', true);
+      return;
+    }
+    $('#wish-import-row').hidden = true;
+    toast(r.added ? `${r.added} Spiele von Steam übernommen – Preise werden geprüft` : 'Alle Spiele deiner Steam-Wunschliste sind schon drauf', 'heart');
+    await loadWishlist(); wish.checking = r.added > 0; renderNav(); animateNext = true; renderWishlist(); animateNext = false;
+  };
+  $('#wish-import').onclick = () => doImport();
+  $('#wish-import2').onclick = () => doImport();
+  $('#wish-import-row').addEventListener('submit', (e) => { e.preventDefault(); doImport($('#wish-steamid').value); });
   $('#wish-goshop').onclick = () => { state.view = 'shop'; viewTransition(); render(); animateNext = false; };
   const list = $('#wish-list');
   list.addEventListener('click', async (e) => {
@@ -1500,6 +1521,7 @@ function boot() {
   booted = true;
   hydrateIcons();
   bindEvents();
+  api('deals_tags').then((t) => { shop.tags = t || []; }).catch(() => {});
   loadWishlist().then(renderNav).catch(() => {});
   load();
   setTimeout(autoCheckUpdates, 4000);
@@ -1510,10 +1532,23 @@ window.lumen = {
   wishlistUpdated: (alerts) => window.lumenWish(alerts),
   refresh: async () => {
     const res = await api('get_library');
+    const before = new Map(state.games.map((g) => [g.id, g]));
     state.games = res.games || [];
     if (state.view === 'shop' || state.view === 'wishlist') { renderNav(); return; }
-    animateNext = false;
-    render();
+    // Nur Cover geändert? Dann gezielt einzelne Karten austauschen statt alles neu zu zeichnen (kein Flackern).
+    const sig = (g) => [g.name, g.favorite, g.hidden, g.playtime, g.lastPlayed].join('|');
+    const sameShape = before.size === state.games.length && state.games.every((g) => before.has(g.id) && sig(before.get(g.id)) === sig(g));
+    if (sameShape && state.view !== 'home') {
+      document.querySelectorAll('#grid .card').forEach((card) => {
+        const g = findGame(card.dataset.id);
+        const old = before.get(card.dataset.id);
+        if (g && old && JSON.stringify(g.cover) !== JSON.stringify(old.cover)) card.replaceWith(cardEl(g));
+      });
+      observePerf($('#grid'));
+    } else {
+      animateNext = false;
+      render();
+    }
     const g = state.detail && findGame(state.detail);
     if (g) { updateDetailMeta(g); }
   },
@@ -1572,6 +1607,7 @@ const Mock = (() => {
     },
     wishlist_set_target: (key, t) => { const w = mockWish.find((x) => x.key === key); w.target = t === null ? null : +t; w.hit = w.target !== null && w.best.price <= w.target; return wait({ ...w }); },
     wishlist_refresh: () => wait({ ok: true }),
+    wishlist_import_steam: (id) => wait(id ? { ok: true, added: 2, total: 5 } : { ok: false, needId: true, error: 'Die Wunschliste ist leer oder privat. Stell sie in Steam unter Profil → Privatsphäre → Spieldetails auf „Öffentlich“.' }),
     update_info: () => wait({ version: '1.5.0', repo: '', frozen: false }),
     update_set_repo: () => wait(true),
     update_pick_zip: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true }),

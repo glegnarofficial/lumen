@@ -604,3 +604,10 @@ h2 { font-size: 19px; font-weight: 650; letter-spacing: -.1px; }
 .card:focus-visible .art { box-shadow: 0 0 0 3px var(--accent), 0 18px 40px -16px rgba(0,0,0,.85); transform: translateY(-5px); }
 .wide:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
 .nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.wish-import-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -6px 0 16px; padding: 12px 14px; border-radius: 13px; background: var(--raise); border: 1px solid var(--line-2); animation: card-in .35s var(--ease); }
+.wish-import-row span { flex-basis: 100%; font-size: 12.5px; color: #f5c26b; }
+.wish-import-row input { flex: 1; min-width: 240px; height: 38px; padding: 0 12px; border-radius: 10px; background: rgba(10,11,16,.5); border: 1px solid var(--line-2); color: var(--text); font: inherit; font-size: 13px; outline: none; user-select: text; }
+.wish-import-row .btn-primary { height: 38px; }
+#wish-import.spin [data-icon] { animation: blink 1s ease-in-out infinite; }
+.section-head .btn-ghost.sm + .btn-ghost.sm { margin-left: 0; }

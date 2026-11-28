@@ -663,11 +663,15 @@ class Api:
                 try:
                     if not self._deals.entry(key):  # nach Neustart: erst per Titel suchen
                         self._deals.search({"query": w["title"], "scope": "shops"})
-                    if not self._deals.entry(key):
+                    if not self._deals.entry(key) and not (w.get("ids") or {}).get("steam"):
                         self._deals.search({"query": w["title"], "scope": "all"})
-                    if not self._deals.entry(key):
+                    if self._deals.entry(key):
+                        detail = self._deals.game(key)
+                    elif (w.get("ids") or {}).get("steam"):  # direkt bei Steam nachsehen
+                        d = deals.steam_details(w["ids"]["steam"], self._deals.country, self._deals.currency)
+                        detail = {"best": d.get("offer")}
+                    else:
                         continue
-                    detail = self._deals.game(key)
                 except Exception:
                     continue
                 best = detail.get("best")
@@ -707,6 +711,71 @@ class Api:
                 self._window.evaluate_js(f"window.lumen && window.lumen.wishlistUpdated({json.dumps(alerts)})")
             except Exception:
                 pass
+
+    def _steam_ids(self):
+        root = scanners._steam_root()
+        if not root:
+            return []
+        f = Path(root) / "config" / "loginusers.vdf"
+        try:
+            users = scanners.parse_vdf(f.read_text("utf-8", "ignore")).get("users", {})
+        except Exception:
+            return []
+        ids = sorted(users.items(), key=lambda kv: (kv[1].get("mostrecent") != "1", kv[0]))
+        return [{"id": k, "name": v.get("personaname") or v.get("accountname") or k} for k, v in ids if k.isdigit()]
+
+    def wishlist_import_steam(self, steamid=None):
+        """Übernimmt die öffentliche Steam-Wunschliste. Ohne Angabe wird der zuletzt angemeldete Steam-Nutzer genommen."""
+        sid = (steamid or "").strip()
+        m = re.search(r"(7656\d{13})", sid)
+        if m:
+            sid = m.group(1)
+        elif sid:
+            return {"ok": False, "error": "Bitte die SteamID64 (17 Ziffern) oder einen Profil-Link mit /profiles/… angeben.", "needId": True}
+        else:
+            users = self._steam_ids()
+            if not users:
+                return {"ok": False, "error": "Kein Steam-Konto auf diesem PC gefunden.", "needId": True}
+            sid = users[0]["id"]
+        try:
+            items = deals.steam_wishlist(sid)
+        except deals.DealError as exc:
+            return {"ok": False, "error": f"Steam-Wunschliste nicht erreichbar ({exc}).", "needId": True}
+        if not items:
+            return {"ok": False, "error": "Die Wunschliste ist leer oder privat. Stell sie in Steam unter "
+                                          "Profil → Privatsphäre → Spieldetails auf „Öffentlich“.", "needId": True}
+        info = deals.steam_items([a for a, _ in items])
+        added = 0
+        wl = self._state["wishlist"]
+        new_keys = []
+        for appid, date_added in items:
+            it = info.get(appid)
+            if not it:
+                continue
+            key = deals.norm_title(it["name"])
+            if not key or key in wl:
+                continue
+            wl[key] = {"key": key, "title": it["name"], "images": it["images"][:3], "tags": [], "kinds": ["store"],
+                       "ids": {"steam": appid}, "added": date_added or time.time(), "target": None,
+                       "best": None, "checked": None, "history": [], "source": "steam"}
+            new_keys.append(key)
+            added += 1
+        self._save()
+        if new_keys:
+            threading.Thread(target=self._wish_refresh_marked, args=(new_keys,), daemon=True).start()
+        return {"ok": True, "added": added, "total": len(items)}
+
+    def _wish_refresh_marked(self, keys):
+        self._wish_running = True
+        try:
+            self._wish_refresh(keys)
+        finally:
+            self._wish_running = False
+            if self._window:
+                try:
+                    self._window.evaluate_js("window.lumen && window.lumen.wishlistUpdated([])")
+                except Exception:
+                    pass
 
     def _wish_scheduler(self):
         time.sleep(8)

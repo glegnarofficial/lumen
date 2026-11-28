@@ -141,6 +141,8 @@ Im Preisvergleich auf das **Herz** bei einem Spiel tippen (oder „Merken“ in 
 - **Preisverlauf** als kleine Kurve und wie viel es seit dem Merken gefallen ist
 - ein Feld für deinen **Wunschpreis** – ist er erreicht, leuchtet das Spiel grün und die Seitenleiste zeigt eine Zahl
 
+**Steam-Wunschliste importieren:** Knopf „Von Steam importieren“ übernimmt deine öffentliche Steam-Wunschliste (das angemeldete Steam-Konto wird automatisch erkannt; sonst SteamID64 oder Profil-Link eingeben).
+
 Lumen prüft die Preise automatisch alle 6 Stunden (solange es läuft) oder per Knopf „Preise prüfen“ und meldet sich, wenn ein Preis fällt oder dein Wunschpreis erreicht ist.
 
 ## Cover
