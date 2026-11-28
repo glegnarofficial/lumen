@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import datetime
 import json
 import mimetypes
 import os
@@ -21,6 +22,7 @@ import webview
 
 import artwork
 import deals
+import owned
 import perf
 import plugins
 import scanners
@@ -170,9 +172,30 @@ class Api:
     def _user(self, gid: str) -> dict:
         return self._state["user"].setdefault(gid, {})
 
+    def _with_owned(self, games):
+        """Nicht installierte, aber gekaufte Spiele ergänzen (installierte Version hat Vorrang)."""
+        have = {g["id"] for g in games}
+        names = {deals.norm_title(g["name"]) for g in games}
+        extra = [dict(o) for o in (self._state.get("owned") or {}).get("games", [])
+                 if o["id"] not in have and deals.norm_title(o["name"]) not in names]
+        return games + extra
+
+    def _refresh_owned(self, force=False):
+        st = self._state.setdefault("owned", {})
+        if not force and time.time() - st.get("updated", 0) < 6 * 3600:
+            return st
+        lookup = lambda ids: {k: v["name"] for k, v in deals.steam_items(ids).items()}  # noqa: E731
+        res = owned.collect(self._state["settings"], lookup)
+        st.update({"games": res["games"], "steam": res["steam"], "epic": res["epic"], "updated": time.time()})
+        return st
+
     def _scan(self):
         found = scanners.scan_all()
-        games = found + [dict(m) for m in self._state["manual"]]
+        try:
+            self._refresh_owned()
+        except Exception:
+            pass
+        games = self._with_owned(found + [dict(m) for m in self._state["manual"]])
         now = time.time()
         first_seen = self._state.setdefault("first_seen", {})
         for g in games:
@@ -228,6 +251,7 @@ class Api:
             "name": user.get("name") or g["name"],
             "source": g["source"],
             "installDir": g.get("install_dir", ""),
+            "installed": g.get("installed", True),
             "favorite": bool(user.get("favorite")),
             "hidden": bool(user.get("hidden")),
             "lastPlayed": max(user.get("last_played") or 0, g.get("steam_last_played") or 0) or None,
@@ -366,12 +390,35 @@ class Api:
             cached = self._state.get("last_scan")
             if cached:  # Sofortstart: letzte bekannte Bibliothek anzeigen, im Hintergrund neu scannen
                 with self._lock:
-                    self._games = {g["id"]: g for g in cached + [dict(m) for m in self._state["manual"]]}
+                    self._games = {g["id"]: g for g in self._with_owned(cached + [dict(m) for m in self._state["manual"]])}
                 threading.Thread(target=self._background_scan, daemon=True).start()
             else:
                 self._scan()
         with self._lock:
             return {"games": [self._public(g) for g in self._games.values()]}
+
+    def owned_status(self):
+        st = self._state.get("owned") or {}
+        s = self._state["settings"]
+        return {"profile": s.get("steam_profile", ""), "hasKey": bool(s.get("steam_api_key")),
+                "steam": st.get("steam") or {}, "epic": st.get("epic") or {}, "updated": st.get("updated"),
+                "count": len([g for g in self._games.values() if not g.get("installed", True)])}
+
+    def owned_connect(self, profile, key=None):
+        """Steam-Profil (und optional API-Schlüssel) speichern und gekaufte Spiele laden."""
+        s = self._state["settings"]
+        s["steam_profile"] = (profile or "").strip()
+        if key is not None:
+            s["steam_api_key"] = (key or "").strip()
+        try:
+            self._refresh_owned(force=True)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc), **self.owned_status()}
+        self._scan()
+        self._save()
+        self._notify()
+        st = self.owned_status()
+        return {"ok": st["steam"].get("ok", not s["steam_profile"]), "error": st["steam"].get("error"), **st}
 
     def rescan(self):
         self._scan()
@@ -381,6 +428,12 @@ class Api:
         g = self._games.get(gid)
         if not g:
             return {"ok": False, "error": "Spiel nicht gefunden"}
+        if not g.get("installed", True):  # gekauft, aber nicht installiert -> Installation im Store starten
+            try:
+                _open(g["launch"]["target"])
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+            return {"ok": True, "install": True}
         launch = dict(g["launch"])
         extra_args = (self._state["user"].get(gid, {}).get("launch_args") or "").strip()
         if extra_args:
@@ -962,7 +1015,7 @@ class Api:
     def _free_check(self):
         """Meldet neue Gratis-Spiele (Epic, GamerPower) – höchstens alle 6 Stunden."""
         s = self._state
-        if not s["settings"].get("notify_free", True) or time.time() - s.get("free_checked", 0) < 6 * 3600:
+        if not s["settings"].get("notify_free", True) or time.time() - s.get("free_checked", 0) < 3 * 3600:
             return
         try:
             res = self._deals.free()
@@ -975,13 +1028,29 @@ class Api:
         s["free_seen"] = (list(seen) + [r["key"] for r in new])[-400:]
         s["free_checked"] = time.time()
         self._save()
-        if first_run or not new:
-            return
-        owned = {deals.norm_title(g["name"]) for g in self._games.values()}
-        new = [r for r in new if r["key"] not in owned]
+        owned_keys = {deals.norm_title(g["name"]) for g in self._games.values()}
+        new = [] if first_run else [r for r in new if r["key"] not in owned_keys]
         if new and s["settings"].get("notifications", True):
             names = ", ".join(r["title"] for r in new[:3]) + (" …" if len(new) > 3 else "")
             winutil.toast("Neue Gratis-Spiele", names)
+        # Erinnerung: läuft in weniger als 24 Stunden ab und gehört dir noch nicht
+        reminded = set(s.get("free_reminded", []))
+        soon = []
+        for r in now:
+            until = (r.get("free") or {}).get("until")
+            if not until or r["key"] in owned_keys or r["key"] in reminded:
+                continue
+            try:
+                left = datetime.datetime.fromisoformat(until.replace("Z", "+00:00")).timestamp() - time.time()
+            except ValueError:
+                continue
+            if 0 < left < 24 * 3600:
+                soon.append(r)
+        if soon:
+            s["free_reminded"] = (list(reminded) + [r["key"] for r in soon])[-200:]
+            self._save()
+            if s["settings"].get("notifications", True):
+                winutil.toast("Nur noch kurz gratis", ", ".join(r["title"] for r in soon[:3]) + " – jetzt sichern!")
         if new and self._window:
             try:
                 self._window.evaluate_js(f"window.lumen && window.lumen.freeUpdated && window.lumen.freeUpdated({json.dumps([r['title'] for r in new])})")

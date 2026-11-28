@@ -44,17 +44,27 @@
             <button class="btn-ghost sm" id="home-random"><span data-icon="dice"></span>Was soll ich spielen?</button>
           </div>
         </div>
-        <div class="home-block" id="home-continue" hidden>
-          <div class="section-head"><h2>Weiterspielen</h2><div class="spacer"></div><button class="link-btn" data-goto="all">Ganze Bibliothek</button></div>
-          <div class="continue-row" id="continue-row"></div>
+        <div class="home-connect" id="home-connect" hidden>
+          <div class="hc-ico"><span data-icon="steam"></span></div>
+          <div class="hc-text"><b>Alle deine Spiele in Lumen</b><span>Verbinde dein Steam-Profil – dann siehst du auch Spiele, die gerade nicht installiert sind, und kannst sie mit einem Klick installieren.</span></div>
+          <form class="hc-form" id="hc-form"><input id="hc-profile" placeholder="Steam-Profil-Link, z. B. steamcommunity.com/id/deinname" spellcheck="false" autocomplete="off"><button type="submit" class="btn-primary sm">Verbinden</button></form>
+          <button class="icon-btn sm hc-close" id="hc-close" title="Nicht mehr anzeigen"><span data-icon="close"></span></button>
+        </div>
+        <div class="home-block" id="home-free" hidden>
+          <div class="section-head"><h2>Gerade gratis</h2><span class="count" id="home-free-sub">Epic, Steam, GOG &amp; mehr</span><div class="spacer"></div><button class="link-btn" data-goto="shop">Zum Preisvergleich</button></div>
+          <div class="free-row" id="home-free-row"></div>
         </div>
         <div class="home-block" id="home-wish" hidden>
           <div class="section-head"><h2>Auf deiner Wunschliste reduziert</h2><div class="spacer"></div><button class="link-btn" data-goto="wishlist">Zur Wunschliste</button></div>
           <div class="deal-grid compact" id="home-wish-row"></div>
         </div>
-        <div class="home-block" id="home-free" hidden>
-          <div class="section-head"><h2>Gerade gratis</h2><span class="count">Epic, Steam, GOG &amp; mehr</span><div class="spacer"></div><button class="link-btn" data-goto="shop">Zum Preisvergleich</button></div>
-          <div class="free-row" id="home-free-row"></div>
+        <div class="home-block" id="home-continue" hidden>
+          <div class="section-head"><h2>Weiterspielen</h2><div class="spacer"></div><button class="link-btn" data-goto="all">Ganze Bibliothek</button></div>
+          <div class="continue-row" id="continue-row"></div>
+        </div>
+        <div class="home-block" id="home-owned" hidden>
+          <div class="section-head"><h2>Aus deiner Bibliothek</h2><span class="count" id="home-owned-sub">gekauft, nicht installiert</span><div class="spacer"></div><button class="link-btn" data-goto="notinstalled">Alle anzeigen</button></div>
+          <div class="grid" id="home-owned-row"></div>
         </div>
         <div class="home-block" id="home-stats-block" hidden>
           <div class="section-head"><h2>Deine Statistik</h2><span class="count" id="stats-sub"></span></div>
@@ -282,6 +292,7 @@
       <p class="muted" id="set-version"></p>
       <div class="set-tabs" id="set-tabs">
         <button type="button" data-tab="general" class="on">Allgemein</button>
+        <button type="button" data-tab="accounts">Konten</button>
         <button type="button" data-tab="images">Cover</button>
         <button type="button" data-tab="pc">Dein PC</button>
         <button type="button" data-tab="prices">Preise</button>
@@ -306,6 +317,20 @@
       </label>
       <div class="accent-row"><span>Akzentfarbe</span><div class="swatches" id="swatches"></div></div>
       <p class="hint" style="margin-top:12px">Tastenkürzel anzeigen: <kbd>?</kbd> · Xbox-/PlayStation-Controller werden unterstützt.</p>
+      </div>
+      <div class="set-pane" data-pane="accounts" hidden>
+        <p class="hint" style="margin-bottom:12px">Damit zeigt Lumen auch Spiele, die dir gehören, aber gerade nicht installiert sind – grau, mit „Installieren“-Knopf.</p>
+        <label class="field">
+          <span>Steam-Profil <em>(Link oder Profilname)</em></span>
+          <input id="acc-profile" type="text" placeholder="https://steamcommunity.com/id/deinname" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Steam Web-API-Schlüssel <em>(optional – nur nötig, wenn deine Spieleliste privat ist)</em></span>
+          <input id="acc-key" type="password" placeholder="Schlüssel einfügen" autocomplete="off" spellcheck="false">
+        </label>
+        <p class="hint">Den Schlüssel bekommst du kostenlos auf <button type="button" class="link-btn" id="acc-key-howto">steamcommunity.com/dev/apikey</button> (als Domain einfach „localhost“ eintragen). Er bleibt nur auf deinem PC.</p>
+        <div class="acc-row"><button type="button" class="btn-primary sm" id="acc-connect"><span data-icon="refresh"></span>Spiele laden</button><span class="acc-status" id="acc-status"></span></div>
+        <div class="acc-epic hint" id="acc-epic"></div>
       </div>
       <div class="set-pane" data-pane="images" hidden>
       <label class="field">

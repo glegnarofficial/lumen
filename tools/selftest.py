@@ -90,6 +90,22 @@ def _src_toggle():
 check("Quellen an/aus (live)", _src_toggle)
 
 
+def _owned_live():
+    import owned
+    acc = owned.resolve_steam_id("https://steamcommunity.com/id/glegnartv/")
+    out = {"konto": {k: acc[k] for k in ("id64", "name", "public")}}
+    try:
+        games = owned.steam_owned_public(acc["id64"])
+        out["spiele"] = len(games)
+        out["beispiele"] = [g["name"] for g in games[:5]]
+    except owned.OwnedError as exc:
+        out["spieleliste"] = str(exc)[:120]
+    return out
+
+
+check("Steam-Besitz (live, öffentliches Profil)", _owned_live)
+
+
 def _plugins_live():
     import shutil
     import subprocess

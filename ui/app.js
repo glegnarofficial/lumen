@@ -16,6 +16,7 @@ const SOURCES = {
 };
 
 const ICONS = {
+  steam: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="15.5" cy="9.5" r="2.5"/><path d="m3.5 14 5 2.1a2.6 2.6 0 0 0 4.8-1.3l2.2-2.8"/><circle cx="10.8" cy="15.3" r="1.2"/></svg>',
   bulb: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
   palette: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.4-2-.5-1.2.3-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/></svg>',
   plug: '<svg viewBox="0 0 24 24"><path d="M9 3v4M15 3v4"/><path d="M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0z"/><path d="M12 16v5"/></svg>',
@@ -203,19 +204,22 @@ function visibleGames() {
   let list = state.games.filter((g) => (state.view === 'hidden' ? g.hidden : !g.hidden));
   if (state.view === 'favorites') list = list.filter((g) => g.favorite);
   if (state.view === 'recent') list = list.filter((g) => g.lastPlayed);
-  if (state.view === 'backlog') list = list.filter((g) => !g.lastPlayed && !g.playtime);
+  if (state.view === 'backlog') list = list.filter((g) => !g.lastPlayed && !g.playtime && g.installed !== false);
+  if (state.view === 'installed') list = list.filter((g) => g.installed !== false);
+  if (state.view === 'notinstalled') list = list.filter((g) => g.installed === false);
   if (state.view.startsWith('col:')) list = list.filter((g) => (g.collections || []).includes(state.view.slice(4)));
   if (SOURCES[state.view]) list = list.filter((g) => g.source === state.view);
   const q = norm(state.query);
   if (q) list = list.filter((g) => norm(g.name).includes(q) || norm(SOURCES[g.source]?.label).startsWith(q));
   const sort = state.view === 'recent' ? 'recent' : state.sort;
+  const inst = (g) => (g.installed === false ? 1 : 0);
   const cmp = {
     recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || byName(a, b),
     playtime: (a, b) => (b.playtime || 0) - (a.playtime || 0) || byName(a, b),
     size: (a, b) => (b.size || 0) - (a.size || 0) || byName(a, b),
     added: (a, b) => (b.added || 0) - (a.added || 0) || byName(a, b),
   }[sort] || byName;
-  return list.sort(cmp);
+  return list.sort((a, b) => inst(a) - inst(b) || cmp(a, b)); // Installierte zuerst
 }
 
 /* ======================================================================= Rendering */
@@ -227,8 +231,8 @@ function renderNav() {
     <button class="nav-item ${state.view === id ? 'on' : ''}" data-view="${id}" title="${esc(label)}">
       ${lead}<span class="label">${esc(label)}</span><span class="n">${n}</span>
     </button>`;
-  const libViews = ['all', 'favorites', 'recent', 'backlog', 'hidden', ...Object.keys(SOURCES)];
-  const libItem = item('all', 'Bibliothek', icon('grid'), vis.length).replace('nav-item ', `nav-item ${libViews.includes(state.view) ? 'on' : ''} `);
+  const libViews = ['all', 'installed', 'notinstalled', 'favorites', 'recent', 'backlog', 'hidden', ...Object.keys(SOURCES)];
+  const libItem = item('all', 'Bibliothek', icon('grid'), vis.filter((g) => g.installed !== false).length || vis.length).replace('nav-item ', `nav-item ${libViews.includes(state.view) ? 'on' : ''} `);
   const hits = wish.items.filter((w) => w.hit).length;
   let html = `<div class="nav-group">
     ${item('home', 'Start', icon('home'), '')}
@@ -242,7 +246,7 @@ function renderNav() {
   const plugItems = (plug.data?.installed || []).filter((p) => p.enabled && p.loaded)
     .map((p) => item('plugin:' + p.id, p.name, icon(p.icon || 'plug'), plug.running.length && p.id === 'fancontrol' ? '<span class="live-dot" title="Spiel läuft"></span>' : '')).join('');
   html += `<div class="nav-group"><div class="nav-label nav-label-row">Erweiterungen<button class="mini-add ${state.view === 'plugins' ? 'on' : ''}" data-view="plugins" title="Plugins verwalten">${icon('gear')}</button></div>
-    ${plugItems || item('plugins', 'Plugins entdecken', icon('plug'), '<span class="new-badge">Neu</span>')}</div>`;
+    ${plugItems || item('plugins', 'Plugins', icon('plug'), '<span class="new-badge">Neu</span>')}</div>`;
   $('#nav').innerHTML = html;
   movePill();
 }
@@ -256,7 +260,7 @@ function renderLibFilters(col) {
   const stores = Object.entries(SOURCES).map(([id, s]) => [id, s, vis.filter((g) => g.source === id).length]).filter(([, , n]) => n > 0);
   const hidden = state.games.filter((g) => g.hidden).length;
   box.innerHTML = `<div class="lf-group">
-      ${chip('all', 'Alle', vis.length)}${chip('favorites', 'Favoriten', vis.filter((g) => g.favorite).length)}
+      ${chip('all', 'Alle', vis.length)}${vis.some((g) => g.installed === false) ? chip('installed', 'Installiert', vis.filter((g) => g.installed !== false).length) + chip('notinstalled', 'Nicht installiert', vis.filter((g) => g.installed === false).length, icon('download')) : ''}${chip('favorites', 'Favoriten', vis.filter((g) => g.favorite).length)}
       ${chip('recent', 'Zuletzt gespielt', vis.filter((g) => g.lastPlayed).length)}${chip('backlog', 'Noch nicht gespielt', vis.filter((g) => !g.lastPlayed && !g.playtime).length)}
     </div>
     ${stores.length > 1 ? `<span class="lf-sep"></span><div class="lf-group">${stores.map(([id, s, n]) => chip(id, s.label, n, `<i class="dot" style="--c:${s.color}"></i>`)).join('')}</div>` : ''}
@@ -277,11 +281,14 @@ function movePill() {
 function cardEl(g) {
   const src = SOURCES[g.source] || SOURCES.manual;
   const el = document.createElement('button');
-  el.className = 'card';
+  el.className = 'card' + (g.installed === false ? ' uninstalled' : '');
   el.dataset.id = g.id;
   const art = artBox(g, g.cover, 'art');
   if (g.favorite) art.insertAdjacentHTML('beforeend', `<span class="fav-mark">${icon('star')}</span>`);
-  art.insertAdjacentHTML('beforeend', `<span class="fab" data-play="${esc(g.id)}" title="Spielen">${icon('play')}</span>`);
+  if (g.installed === false) art.insertAdjacentHTML('beforeend', `<span class="ni-badge">${icon('download')}Nicht installiert</span>`);
+  art.insertAdjacentHTML('beforeend', g.installed === false
+    ? `<span class="fab" data-play="${esc(g.id)}" title="Installieren">${icon('download')}</span>`
+    : `<span class="fab" data-play="${esc(g.id)}" title="Spielen">${icon('play')}</span>`);
   el.appendChild(art);
   if (g.appid) el.dataset.app = g.appid;
   const pt = fmtHours(g.playtime);
@@ -293,7 +300,7 @@ function cardEl(g) {
 function rowEl(g) {
   const src = SOURCES[g.source] || SOURCES.manual;
   const el = document.createElement('button');
-  el.className = 'lrow';
+  el.className = 'lrow' + (g.installed === false ? ' uninstalled' : '');
   el.dataset.id = g.id;
   if (g.appid) el.dataset.app = g.appid;
   const thumb = document.createElement('div');
@@ -309,7 +316,7 @@ function rowEl(g) {
     <span class="lcol">${g.lastPlayed ? esc(timeAgo(g.lastPlayed)) : '–'}</span>
     <span class="lcol">${g.size ? fmtSize(g.size) : '–'}</span>
     <span class="lperf">${g.appid && perfCache[g.appid] ? perfPill(perfCache[g.appid]) : ''}</span>
-    <span class="lplay" data-play="${esc(g.id)}" title="Spielen">${icon('play')}</span>`);
+    <span class="lplay" data-play="${esc(g.id)}" title="${g.installed === false ? 'Installieren' : 'Spielen'}">${icon(g.installed === false ? 'download' : 'play')}</span>`);
   return el;
 }
 
@@ -429,15 +436,19 @@ function renderHome() {
   const total = vis.reduce((a, g) => a + (g.playtime || 0), 0);
   const hits = wish.items.filter((w) => w.hit).length;
   $('#home-greet').textContent = greeting();
-  const recentOne = vis.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
-  $('#home-title').textContent = recentOne ? `Weiter mit ${recentOne.name}?` : 'Was spielst du heute?';
+  const installed = vis.filter((g) => g.installed !== false);
+  const notInst = vis.filter((g) => g.installed === false);
+  const recentOne = installed.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
+  const freeNow = (shop.free?.results || []).filter((r) => (r.free || {}).status === 'now' && !ownedSet().has(norm(r.title)));
+  $('#home-title').textContent = recentOne ? `Weiter mit ${recentOne.name}?` : freeNow.length ? `${freeNow.length} ${freeNow.length === 1 ? 'Spiel' : 'Spiele'} gerade gratis` : 'Was spielst du heute?';
   $('#home-stats').innerHTML = `
-    <div class="stat"><b>${vis.length}</b><span>Spiele</span></div>
+    <div class="stat"><b>${installed.length}</b><span>${notInst.length ? `installiert · ${vis.length} gesamt` : 'Spiele'}</span></div>
     <div class="stat"><b>${total ? fmtHours(total) : '–'}</b><span>Spielzeit gesamt</span></div>
-    <div class="stat"><b>${vis.filter((g) => g.favorite).length}</b><span>Favoriten</span></div>
+    <div class="stat ${freeNow.length ? 'hit' : ''}"><b>${freeNow.length}</b><span>Gerade gratis</span></div>
     <div class="stat ${hits ? 'hit' : ''}"><b>${hits}</b><span>Wunschpreise erreicht</span></div>`;
+  renderHomeConnect();
 
-  const recent = vis.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 4);
+  const recent = installed.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 4);
   $('#home-continue').hidden = !recent.length;
   if (recent.length) fillGrid($('#continue-row'), recent.map(wideEl));
 
@@ -450,6 +461,10 @@ function renderHome() {
     return card;
   }));
 
+  const ownedPick = notInst.slice().sort((a, b) => (b.playtime || 0) - (a.playtime || 0) || byName(a, b)).slice(0, 6);
+  $('#home-owned').hidden = !ownedPick.length;
+  if (ownedPick.length) { $('#home-owned-sub').textContent = `${notInst.length} gekauft, nicht installiert`; fillGrid($('#home-owned-row'), ownedPick.map(cardEl)); }
+
   const top = vis.filter((g) => g.playtime > 0).sort((a, b) => b.playtime - a.playtime).slice(0, 6);
   $('#home-top').hidden = top.length < 2;
   if (top.length >= 2) { fillGrid($('#home-top-row'), top.map(cardEl)); observePerf($('#home-top-row')); }
@@ -458,11 +473,46 @@ function renderHome() {
 
   const free = shop.free?.results || [];
   $('#home-free').hidden = !free.length;
-  if (free.length) fillGrid($('#home-free-row'), free.slice(0, 8).map((r) => dealCard(r, ownedSet().has(norm(r.title)))));
+  if (free.length) fillGrid($('#home-free-row'), free.slice().sort((a, b) => ((a.free || {}).status === 'now' ? 0 : 1) - ((b.free || {}).status === 'now' ? 0 : 1)).slice(0, 8).map((r) => dealCard(r, ownedSet().has(norm(r.title)))));
   else if (!shop.freeRequested) {
     shop.freeRequested = true;
     api('deals_free').then((res) => { if (res && res.ok) { shop.free = res; if (state.view === 'home') { animateNext = false; renderHome(); } } }).catch(() => {});
   }
+}
+
+let ownedInfo = null;
+function renderHomeConnect() {
+  const box = $('#home-connect');
+  if (!ownedInfo) { api('owned_status').then((r) => { ownedInfo = r || {}; if (state.view === 'home') renderHomeConnect(); }).catch(() => {}); box.hidden = true; return; }
+  box.hidden = !!ownedInfo.profile || loadPref('hideConnect', false);
+}
+
+async function connectSteam(profile, key, statusEl) {
+  if (statusEl) statusEl.innerHTML = '<span class="spinner sm"></span>Lade deine Spiele …';
+  const r = await api('owned_connect', profile, key).catch((e) => ({ ok: false, error: String(e) }));
+  ownedInfo = r;
+  if (!r.ok) {
+    if (statusEl) statusEl.innerHTML = `<span class="bad">${esc(r.error || 'Fehler')}</span>`;
+    else toast(r.error || 'Fehler', 'alert', true);
+    return r;
+  }
+  const n = r.count || 0;
+  const msg = `${r.steam?.name ? esc(r.steam.name) + ': ' : ''}${r.steam?.count ?? 0} Steam-Spiele gefunden${n ? `, ${n} davon nicht installiert` : ''}`;
+  if (statusEl) statusEl.innerHTML = `<span class="ok">${msg}</span>`;
+  toast(msg.replace(/<[^>]+>/g, ''), 'steam');
+  await load();
+  return r;
+}
+
+function renderAccounts() {
+  const st = ownedInfo || {};
+  $('#acc-profile').value = st.profile || '';
+  $('#acc-key').value = '';
+  $('#acc-key').placeholder = st.hasKey ? '•••••••• (gespeichert – leer lassen zum Behalten)' : 'Schlüssel einfügen';
+  const s = st.steam || {};
+  $('#acc-status').innerHTML = s.ok ? `<span class="ok">${esc(s.name || 'Steam')}: ${s.count} Spiele${s.local ? ` · ${s.local} weitere aus dem Spielverlauf` : ''}</span>`
+    : s.error ? `<span class="bad">${esc(s.error)}</span>` : '';
+  $('#acc-epic').textContent = st.epic?.count ? `Epic Games: ${st.epic.count} Spiele aus dem Epic-Launcher erkannt.` : '';
 }
 
 function renderSkeleton() {
@@ -511,6 +561,7 @@ function openDetail(g) {
   }
   showEl(d);
   d.scrollTop = 0;
+  $('#d-play').innerHTML = g.installed === false ? `${icon('download')}Installieren` : `${icon('play')}Spielen`;
   $('#d-play').focus({ preventScroll: true });
 }
 
@@ -538,9 +589,11 @@ function closeDetail() {
 async function launch(id) {
   const g = findGame(id);
   if (!g) return;
-  toast(`${g.name} wird gestartet …`, 'play');
+  const installing = g.installed === false;
+  toast(installing ? `${g.name}: Installation wird in ${SOURCES[g.source]?.label || 'dem Store'} geöffnet …` : `${g.name} wird gestartet …`, installing ? 'download' : 'play');
   const r = await api('launch', id);
   if (!r || !r.ok) { toast(`Start fehlgeschlagen: ${r?.error || 'Unbekannter Fehler'}`, 'alert', true); return; }
+  if (r.install) return;
   g.lastPlayed = r.lastPlayed;
   g.playCount = r.playCount;
   render();
@@ -690,6 +743,23 @@ function toast(text, ic = 'play', error = false) {
 
 /* ======================================================================= Events */
 function bindEvents() {
+  $('#hc-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = $('#hc-profile').value.trim();
+    if (!v) return;
+    const b = $('#hc-form button'); b.disabled = true; b.innerHTML = '<span class="spinner sm"></span>Lade …';
+    await connectSteam(v, null, null);
+    b.disabled = false; b.textContent = 'Verbinden';
+    if (state.view === 'home') renderHome();
+  });
+  $('#hc-close').onclick = () => { savePref('hideConnect', true); $('#home-connect').hidden = true; };
+  $('#acc-connect').onclick = async () => {
+    const key = $('#acc-key').value.trim();
+    const b = $('#acc-connect'); b.disabled = true;
+    await connectSteam($('#acc-profile').value.trim(), key || null, $('#acc-status'));
+    b.disabled = false; renderAccounts();
+  };
+  $('#acc-key-howto').onclick = () => api('open_url', 'https://steamcommunity.com/dev/apikey');
   $('#lib-filters').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b && b.dataset.view !== state.view) goView(b.dataset.view); });
   $('#nav').addEventListener('click', (e) => {
     if (e.target.closest('[data-new-col]')) { e.stopPropagation(); newCollection(); return; }
@@ -1493,6 +1563,8 @@ async function openSettings(tab) {
   renderSwatches();
   $('#set-auto').checked = !!s.autostart;
   $('#set-version').textContent = 'Lumen ' + (s.version || '');
+  ownedInfo = await api('owned_status').catch(() => ownedInfo);
+  renderAccounts();
   await loadSystem();
   const o = state.system?.override || {};
   $('#sys-gpu').value = o.gpu || ''; $('#sys-cpu').value = o.cpu || ''; $('#sys-ram').value = o.ram_gb || '';
@@ -2363,7 +2435,9 @@ const Mock = (() => {
   window.syncMockCols = () => games.forEach((x) => { x.collections = mockCols.filter((c) => c.games.includes(x.id)).map((c) => c.id); });
   const wait = (v) => new Promise((r) => setTimeout(() => r(v), 120));
   return {
-    get_library: () => { syncMockCols(); return wait({ games: games.map((x) => ({ ...x })) }); },
+    get_library: () => { syncMockCols(); return wait({ games: [...games, ...(mockOwned.on ? mockOwned.games : [])].map((x) => ({ ...x })) }); },
+    owned_status: () => wait({ profile: mockOwned.on ? 'https://steamcommunity.com/id/glegnartv/' : '', hasKey: false, steam: mockOwned.on ? { ok: true, name: 'GlegnarTV', count: 42, local: 3 } : {}, epic: {}, count: mockOwned.on ? mockOwned.games.length : 0 }),
+    owned_connect: () => { mockOwned.on = true; return wait({ ok: true, profile: 'x', steam: { ok: true, name: 'GlegnarTV', count: 42 }, count: mockOwned.games.length }, 1200); },
     rescan: () => wait({ games: games.map((x) => ({ ...x })) }),
     launch: (id) => { const x = g(id); x.lastPlayed = Date.now() / 1000; x.playCount++; return wait({ ok: true, lastPlayed: x.lastPlayed, playCount: x.playCount }); },
     toggle_favorite: (id) => { const x = g(id); x.favorite = !x.favorite; return wait(x.favorite); },
@@ -2451,6 +2525,8 @@ var mockDeals = [
   ['Phasmophobia', 9.79, 13.99, 'Steam', ['horror', 'coop', 'multiplayer']], ['Stardew Valley', 9.99, 13.99, 'Steam', ['simulation', 'indie', 'coop']],
   ['Warframe', 0, 0, 'Steam', ['action', 'shooter', 'coop']], ['Forza Horizon 5', 29.99, 59.99, 'Steam', ['racing', 'openworld']],
 ].map(([title, price, regular, shop, tags], i) => ({ key: 'd' + i, appid: String(1000 + i), rating: { pct: [94, 96, 98, 97, 92, 91, 86, 79, 95, 98, 85, 88][i], count: 10000 + i * 777, desc: 'Sehr positiv', source: 'Steam' }, title, images: [], tags, shops: [shop, 'GOG', 'Fanatical'].slice(0, 1 + (i % 3)), best: { shop, price, regular, cut: regular ? Math.round((1 - price / regular) * 100) : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));
+var mockOwned = { on: false, games: ['Portal 2', 'Half-Life 2', 'Terraria', 'Stardew Valley', 'Hollow Knight: Silksong', 'Rocket League', 'Among Us', 'Deep Rock Galactic'].map((name, i) => ({
+  id: 'steam:9' + i, name, source: 'steam', installed: false, favorite: false, hidden: false, lastPlayed: null, playtime: [620, 0, 1340, 0, 0, 95, 30, 0][i], collections: [], cover: [], hero: [], playCount: 0 })) };
 var mockPlugState = { installed: false, enabled: true, s: { auto: true, normal: 'C:\\FanControl\\Configurations\\Leise.json', game: 'C:\\FanControl\\Configurations\\Spielen.json', delay: 30, alert: 85, per: {} } };
 var mockPlugMeta = { id: 'fancontrol', name: 'Lüftersteuerung', version: '1.0.0', icon: 'fan', color: '#5ad1ff', tags: ['Hardware', 'Automatik'], summary: 'Leise im Alltag, kühl beim Zocken – schaltet Fan-Control-Profile automatisch, wenn ein Spiel läuft.', description: 'Arbeitet mit dem kostenlosen Fan Control zusammen: Lumen erkennt laufende Spiele und wechselt automatisch auf dein Spiel-Profil (auch pro Spiel), danach zurück auf leise.' };
 var mockPlugInst = {};

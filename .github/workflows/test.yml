@@ -22,7 +22,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest pyflakes
       - name: Statische Prüfung
-        run: python -m pyflakes app.py artwork.py deals.py net.py perf.py plugins.py scanners.py updater.py winutil.py plugins/fancontrol/plugin.py plugins/rgb/plugin.py
+        run: python -m pyflakes app.py artwork.py deals.py net.py owned.py perf.py plugins.py scanners.py updater.py winutil.py plugins/fancontrol/plugin.py plugins/rgb/plugin.py
       - name: Unit-Tests
         run: python -m pytest -q tests
       - name: Windows- und Live-Selbsttest

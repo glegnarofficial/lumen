@@ -1,5 +1,12 @@
 # Was ist neu in Lumen
 
+## 2.12.0
+- Alle deine Spiele in Lumen: Steam-Profil verbinden (Startseite oder Einstellungen → Konten) – gekaufte, nicht installierte Spiele erscheinen grau mit „Installieren“-Knopf
+- Auch Epic-Spiele aus dem Epic-Launcher (inklusive aller eingesammelten Gratis-Spiele) und Steam-Spiele aus deinem Spielverlauf
+- Neue Filter „Installiert“ und „Nicht installiert“ in der Bibliothek
+- Startseite neu sortiert: Gratis-Spiele und Angebote zuerst, „Weiterspielen“ nur mit installierten Spielen, darunter Vorschläge aus deiner Bibliothek
+- Gratis-Alarm prüft alle 3 Stunden und erinnert, wenn ein Gratis-Spiel in weniger als 24 Stunden abläuft und dir noch nicht gehört
+
 ## 2.11.0
 - Aufgeräumt: Die Seitenleiste zeigt nur noch Start, Bibliothek, Preisvergleich, Wunschliste, Sammlungen und deine Plugins
 - Favoriten, Zuletzt gespielt, Noch nicht gespielt und die Stores sind jetzt Filter direkt in der Bibliothek

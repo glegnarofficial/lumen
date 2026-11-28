@@ -1059,3 +1059,33 @@ body.couch .toasts { bottom: 70px; }
 .ppreset-txt small { font-size: 11px; }
 .ppreset-fx { top: 13px; right: 13px; font-size: 10px; }
 .ppreset.on::before { top: 13px; left: 13px; width: 18px; height: 18px; font-size: 11px; }
+
+/* ---------------------------------------------------------------- 2.12: nicht installierte Spiele, Steam verbinden */
+.card.uninstalled .art img, .card.uninstalled .art .tile { filter: grayscale(.85) brightness(.62); transition: filter .25s; }
+.card.uninstalled:hover .art img, .card.uninstalled:hover .art .tile { filter: grayscale(.2) brightness(.85); }
+.card.uninstalled .meta .t { color: var(--muted); }
+.ni-badge { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px;
+  font-size: 10.5px; font-weight: 650; color: #fff; background: rgba(10,11,16,.72); backdrop-filter: blur(6px); }
+.ni-badge [data-icon] { width: 11px; height: 11px; }
+.card.uninstalled:hover .ni-badge { opacity: 0; }
+.lrow.uninstalled .lname, .lrow.uninstalled .lthumb { opacity: .55; }
+.home-connect { position: relative; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 0 0 28px; padding: 20px 22px; border-radius: 18px;
+  border: 1px solid rgba(102,192,244,.3); background: radial-gradient(500px 200px at 0% 0%, rgba(102,192,244,.14), transparent 70%), var(--raise); }
+.hc-ico { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #66c0f4; background: rgba(102,192,244,.12); }
+.hc-ico [data-icon] { width: 24px; height: 24px; }
+.hc-text { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 3px; }
+.hc-text b { font-size: 15px; }
+.hc-text span { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.hc-form { display: flex; gap: 8px; flex: 1; min-width: 320px; }
+.hc-form input { flex: 1; height: 38px; padding: 0 14px; border-radius: 11px; background: rgba(10,11,16,.55); border: 1px solid var(--line-2); color: var(--text); font: inherit; font-size: 13px; outline: 0; user-select: text; }
+.hc-form input:focus { border-color: rgba(102,192,244,.6); }
+.hc-form .btn-primary.sm { height: 38px; }
+.hc-close { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; }
+.acc-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+.acc-status { font-size: 12.5px; display: inline-flex; align-items: center; gap: 8px; }
+.acc-status .ok { color: #3ddc84; } .acc-status .bad { color: #ff8a8f; }
+.acc-epic { margin-top: 10px; }
+.ni-badge { left: auto; right: 8px; top: 8px; bottom: auto; }
+.card.uninstalled .fav-mark { top: 36px; }
+.home-connect { padding-right: 52px; }
+.hc-close { top: 50%; transform: translateY(-50%); right: 12px; }

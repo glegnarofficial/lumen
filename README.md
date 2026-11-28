@@ -26,6 +26,14 @@ Lumen nutzt WebView2 für die Oberfläche. Unter Windows 11 ist das schon instal
 ### Installer selbst bauen
 Nach dem ersten Start **`Installer_bauen.bat`** ausführen. Das baut Lumen als Programm und daraus `dist\Lumen-Setup.exe` (Inno Setup wird bei Bedarf automatisch installiert). Automatisch passiert das auch auf GitHub: jede neue Versionsnummer in `version.py` erzeugt eine neue Release mit Installer.
 
+## Alle deine Spiele – auch nicht installierte
+
+Auf der Startseite (oder unter **Einstellungen → Konten**) dein Steam-Profil eintragen, z. B. `https://steamcommunity.com/id/deinname`. Lumen zeigt dann alle Spiele, die dir gehören – nicht installierte grau mit **Installieren**-Knopf (öffnet die Installation in Steam).
+
+- Dafür muss in Steam unter *Profil → Profil bearbeiten → Privatsphäre* die Einstellung **„Spieldetails“ auf „Öffentlich“** stehen.
+- Lieber privat lassen? Dann einen eigenen, kostenlosen **Steam Web-API-Schlüssel** eintragen (steamcommunity.com/dev/apikey, Domain „localhost“) – damit klappt es auch mit privatem Profil. Der Schlüssel bleibt auf deinem PC.
+- Epic-Spiele (auch alle eingesammelten Gratis-Spiele) erkennt Lumen automatisch aus dem Epic Games Launcher.
+
 ## Plugins
 
 Unter **Erweiterungen → Plugins** lassen sich Zusatzfunktionen mit einem Klick installieren, an- und ausschalten oder wieder entfernen. Plugins kommen nur aus diesem Repository (Ordner [`plugins`](plugins)).

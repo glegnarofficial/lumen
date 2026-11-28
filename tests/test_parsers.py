@@ -49,3 +49,31 @@ def test_changelog_and_versions():
     assert updater.parse_changelog(text, "1.0.0") == [("2.0.0", ["a", "b"])]
     assert updater.parse_version("v1.10.2") > updater.parse_version("1.9.9")
     assert updater.normalize_repo("https://github.com/a/b.git") == "a/b"
+
+
+def test_owned_profile_parsing():
+    import owned
+    assert owned.parse_profile("https://steamcommunity.com/id/glegnartv/") == ("vanity", "glegnartv")
+    assert owned.parse_profile("https://steamcommunity.com/profiles/76561198000000000") == ("id64", "76561198000000000")
+    assert owned.parse_profile("76561198000000000") == ("id64", "76561198000000000")
+    assert owned.parse_profile("glegnartv") == ("vanity", "glegnartv")
+    assert owned.parse_profile("") is None
+
+
+def test_owned_epic_catcache(tmp_path, monkeypatch):
+    import base64
+    import json
+    import owned
+    items = [
+        {"id": "c1", "namespace": "ns1", "title": "Spiel A", "categories": [{"path": "games"}, {"path": "applications"}],
+         "releaseInfo": [{"appId": "AppA", "platform": ["Windows"]}], "keyImages": []},
+        {"id": "c2", "namespace": "ns1", "title": "DLC", "categories": [{"path": "addons"}], "mainGameItem": {"id": "c1"},
+         "releaseInfo": [{"appId": "AppDLC", "platform": ["Windows"]}]},
+    ]
+    d = tmp_path / "Epic" / "EpicGamesLauncher" / "Data" / "Catalog"
+    d.mkdir(parents=True)
+    (d / "catcache.bin").write_bytes(base64.b64encode(json.dumps(items).encode()))
+    monkeypatch.setenv("PROGRAMDATA", str(tmp_path))
+    res = owned.epic_owned()
+    assert [g["id"] for g in res] == ["epic:AppA"]
+    assert res[0]["installed"] is False and "action=install" in res[0]["launch"]["target"]
