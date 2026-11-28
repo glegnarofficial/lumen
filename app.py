@@ -930,7 +930,7 @@ class Api:
     # ------------------------------------------------------------------ Updates
     def update_info(self):
         return {"version": VERSION, "repo": self._state["settings"].get("update_repo", ""),
-                "frozen": updater.is_frozen()}
+                "frozen": updater.is_frozen(), "installed": updater.is_installed()}
 
     def whats_new(self):
         """Nach einem Update einmalig zeigen, was neu ist."""
@@ -955,10 +955,14 @@ class Api:
         return {"ok": True, "version": info["version"], "current": VERSION, "newer": newer}
 
     def update_pick_zip(self):
-        path = self._pick_file(("Lumen-Update (*.zip)",))
+        installed = updater.is_installed()
+        path = self._pick_file(("Lumen-Setup (*.exe)",) if installed else ("Lumen-Update (*.zip)",))
         if not path:
             return None
         try:
+            if installed:
+                self._pending_update = updater.inspect_setup(str(path))
+                return {"ok": True, "version": "aus Datei", "current": VERSION, "newer": True}
             return self._prepare(str(path))
         except updater.UpdateError as exc:
             return {"ok": False, "error": str(exc)}
@@ -968,7 +972,7 @@ class Api:
         if not repo:
             return {"ok": False, "error": "Kein GitHub-Repo eingetragen."}
         try:
-            info = updater.check_github(repo)
+            info = updater.check_release(repo) if updater.is_installed() else updater.check_github(repo)
         except updater.UpdateError as exc:
             try:
                 url = updater.zip_url(repo)
@@ -984,7 +988,11 @@ class Api:
         if not self._remote_update:
             return {"ok": False, "error": "Bitte zuerst nach Updates suchen."}
         try:
-            return self._prepare(updater.download(self._remote_update["url"]))
+            path = updater.download(self._remote_update["url"])
+            if self._remote_update.get("setup"):
+                self._pending_update = updater.inspect_setup(path, self._remote_update["version"])
+                return {"ok": True, "version": self._remote_update["version"], "current": VERSION, "newer": True}
+            return self._prepare(path)
         except updater.UpdateError as exc:
             return {"ok": False, "error": str(exc), "browserUrl": self._remote_update.get("browser_url")}
         except Exception as exc:  # noqa: BLE001
@@ -999,6 +1007,9 @@ class Api:
         except updater.UpdateError as exc:
             return {"ok": False, "error": str(exc)}
         self._pending_update = None
+        if result.get("setup"):  # Installer übernimmt Schließen, Ersetzen und Neustart
+            threading.Timer(1.0, self._window.destroy).start()
+            return {"ok": True, **result}
 
         def relaunch():
             updater.restart()
@@ -1130,7 +1141,31 @@ def _window_geometry(state: dict):
     return {"width": w, "height": h, "x": x, "y": y, "maximized": bool(g.get("maximized"))}
 
 
+def _smoketest(out: str):
+    """Für den Installer-Test auf GitHub: prüft das gebaute Programm ohne Fenster."""
+    import json as _json
+    import traceback
+    res = {"version": VERSION, "frozen": updater.is_frozen(), "installed": updater.is_installed()}
+    try:
+        res["ui"] = (winutil.APP_DIR / "ui" / "index.html").is_file()
+        res["icon"] = winutil.ICON.is_file()
+        res["changelog"] = bool(updater.parse_changelog(updater.local_changelog()))
+        if sys.platform == "win32":
+            import importlib
+            importlib.import_module("webview.platforms.edgechromium")  # lädt .NET + WebView2
+            res["webview2"] = True
+        res["system"] = bool(perf.detect_hardware().get("cpu"))
+        res["ok"] = all(res.get(k) for k in ("ui", "icon", "changelog"))
+    except Exception:  # noqa: BLE001
+        res["ok"] = False
+        res["error"] = traceback.format_exc()
+    Path(out).write_text(_json.dumps(res, indent=1, default=str), "utf-8")
+
+
 def main():
+    if "--smoketest" in sys.argv:
+        _smoketest(sys.argv[sys.argv.index("--smoketest") + 1])
+        return
     srv = _single_instance(wait_seconds=12 if "--after-update" in sys.argv else 0)
     if srv is None:
         return  # Lumen läuft schon – das vorhandene Fenster wurde nach vorne geholt

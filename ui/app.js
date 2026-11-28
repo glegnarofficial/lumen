@@ -1553,7 +1553,9 @@ async function openUpdates() {
   $('#upd-current').textContent = 'Version ' + upd.info.version;
   $('#upd-repo').value = upd.info.repo || '';
   if (upd.remote?.newer) showRemote(upd.remote); else updStatus('');
-  if (upd.info.frozen) updStatus('Du nutzt die EXE-Version. Zum Aktualisieren die neue ZIP entpacken und <b>Als_EXE_bauen.bat</b> erneut ausführen.', 'bad');
+  $('#upd-zip').innerHTML = upd.info.installed ? '<span data-icon="folder"></span>Update aus Lumen-Setup.exe …' : '<span data-icon="folder"></span>Update aus ZIP installieren …';
+  hydrateIcons($('#upd-zip'));
+  if (upd.info.frozen && !upd.info.installed) updStatus('Du nutzt eine selbst gebaute EXE. Am einfachsten: <b>Lumen-Setup.exe</b> von GitHub installieren – dann kommen Updates per Knopfdruck.', 'bad');
   showEl($('#update-modal'));
 }
 
@@ -1561,7 +1563,7 @@ function showReady(r) {
   const same = !r.newer;
   updStatus(`
     <div><b>Version ${esc(r.version)}</b> ist bereit zur Installation.</div>
-    <div class="notes">${same ? `Achtung: Das ist nicht neuer als deine Version (${esc(r.current)}). Du kannst sie trotzdem installieren.` : `Von ${esc(r.current)} auf ${esc(r.version)} – deine Bibliothek, Favoriten und Einstellungen bleiben erhalten.`}</div>
+    <div class="notes">${r.version === 'aus Datei' ? 'Der Installer ersetzt Lumen und startet es neu – deine Bibliothek und Einstellungen bleiben erhalten.' : same ? `Achtung: Das ist nicht neuer als deine Version (${esc(r.current)}). Du kannst sie trotzdem installieren.` : `Von ${esc(r.current)} auf ${esc(r.version)} – deine Bibliothek, Favoriten und Einstellungen bleiben erhalten.`}</div>
     <button type="button" class="btn-primary" id="upd-install"><span data-icon="download"></span>Jetzt installieren &amp; neu starten</button>`, same ? '' : 'good');
   $('#upd-install').onclick = installUpdate;
 }
@@ -1582,7 +1584,7 @@ function showRemote(r) {
 
 function showUpdateError(r) {
   updStatus(`<div>${esc(r.error)}</div>
-    ${r.browserUrl ? `<div class="notes">Kein Problem: Lade das Update über deinen Browser herunter und installiere es dann mit „Update aus ZIP installieren …“.</div>
+    ${r.browserUrl ? `<div class="notes">Kein Problem: Lade das Update über deinen Browser herunter und installiere es dann mit dem Knopf oben (${upd.info?.installed ? 'Lumen-Setup.exe' : 'ZIP'}).</div>
     <button type="button" class="btn-primary" id="upd-browser"><span data-icon="globe"></span>Update im Browser herunterladen</button>` : ''}`, 'bad');
   $('#upd-browser')?.addEventListener('click', () => api('open_url', r.browserUrl));
 }
@@ -1599,7 +1601,7 @@ async function installUpdate() {
 
 async function autoCheckUpdates() {
   const info = await api('update_info').catch(() => null);
-  if (!info || !info.repo || info.frozen) return;
+  if (!info || !info.repo || (info.frozen && !info.installed)) return;
   const r = await api('update_check').catch(() => null);
   if (r && r.ok && r.newer) {
     const known = upd.remote?.version === r.version;

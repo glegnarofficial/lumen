@@ -1,5 +1,14 @@
 # Was ist neu in Lumen
 
+## 2.7.0
+- Richtiger Windows-Installer: Lumen-Setup.exe herunterladen, doppelklicken, fertig – ohne Python und ohne Admin-Rechte
+- Startmenü- und Desktop-Verknüpfung, Eintrag unter „Apps“ zum sauberen Deinstallieren
+- Fehlt WebView2, installiert der Installer es automatisch mit
+- Die installierte Version aktualisiert sich per Knopfdruck selbst (neuer Installer läuft still im Hintergrund)
+- Steam-Bewertungen werden wieder zuverlässig angezeigt
+- Preisvergleich über CheapShark funktioniert wieder
+- Steam-Neuigkeiten zeigen nur noch offizielle Ankündigungen
+
 ## 2.6.1
 - Lumen läuft nur noch einmal: ein zweiter Start holt das vorhandene Fenster nach vorne
 - Neustart nach einem Update wartet sauber, bis die alte Version beendet ist

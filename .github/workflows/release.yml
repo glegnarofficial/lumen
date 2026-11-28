@@ -1,0 +1,110 @@
+name: Installer bauen & veröffentlichen
+
+# Bei jeder neuen Versionsnummer in version.py entsteht automatisch eine GitHub-Release
+# mit Lumen-Setup.exe (Installer) und Lumen-portable.zip.
+on:
+  push:
+    branches: [main]
+    paths: [version.py]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Version lesen
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (python -c "from version import VERSION; print(VERSION)").Trim()
+          "version=$v" >> $env:GITHUB_OUTPUT
+          gh release view "v$v" *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          "exists=$exists" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v – Release vorhanden: $exists"
+          $global:LASTEXITCODE = 0
+
+      - name: Pakete installieren
+        if: steps.ver.outputs.exists != 'True'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Programm + Installer bauen
+        if: steps.ver.outputs.exists != 'True'
+        shell: pwsh
+        run: ./installer/build.ps1
+
+      - name: Installer testen (installieren, starten, deinstallieren)
+        if: steps.ver.outputs.exists != 'True'
+        shell: pwsh
+        run: |
+          $dir = "C:\LumenTest"
+          Start-Process dist\Lumen-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
+          if (-not (Test-Path "$dir\Lumen.exe")) { throw "Lumen.exe wurde nicht installiert" }
+          if (-not (Get-ChildItem $dir -Filter "unins*.exe")) { throw "Deinstallationsprogramm fehlt" }
+
+          $out = "$env:RUNNER_TEMP\smoke.json"
+          Start-Process "$dir\Lumen.exe" -ArgumentList "--smoketest","$out" -Wait
+          $r = Get-Content $out -Raw | ConvertFrom-Json
+          Get-Content $out
+          if (-not $r.ok -or -not $r.installed -or -not $r.webview2) { throw "Selbsttest der installierten Version fehlgeschlagen" }
+
+          # Echter Start: Fenster muss 20 s ohne Absturz laufen
+          $p = Start-Process "$dir\Lumen.exe" -PassThru
+          Start-Sleep 20
+          $log = "$env:APPDATA\Lumen\lumen_fehler.log"
+          if (Test-Path $log) { Get-Content $log; throw "Lumen ist beim Start abgestürzt" }
+          if ($p.HasExited) { throw "Lumen hat sich sofort beendet (Code $($p.ExitCode))" }
+          Write-Host "Lumen läuft (PID $($p.Id))"
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep 2
+
+          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Start-Sleep 3
+          if (Test-Path "$dir\Lumen.exe") { throw "Deinstallation hat Lumen.exe nicht entfernt" }
+          Write-Host "Installieren, Starten und Deinstallieren: OK"
+
+      - name: Portable ZIP
+        if: steps.ver.outputs.exists != 'True'
+        shell: pwsh
+        run: Compress-Archive -Path dist\Lumen -DestinationPath dist\Lumen-portable.zip -CompressionLevel Optimal
+
+      - name: Release veröffentlichen
+        if: steps.ver.outputs.exists != 'True'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $cl = Get-Content CHANGELOG.md -Raw -Encoding UTF8
+          $m = [regex]::Match($cl, "(?ms)^## $([regex]::Escape($v))\s*\r?\n(.*?)(?=^## |\z)")
+          $changes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "" }
+          $lines = @(
+            "## Installieren",
+            "**Lumen-Setup.exe** herunterladen und doppelklicken – fertig. Keine Admin-Rechte, kein Python nötig.",
+            "",
+            "> Windows zeigt evtl. *„Der Computer wurde durch Windows geschützt“* (der Installer ist nicht signiert): **Weitere Informationen → Trotzdem ausführen**.",
+            "",
+            "Schon installiert? Lumen aktualisiert sich selbst über den Knopf **Updates** unten links.",
+            "",
+            "## Neu in $v",
+            $changes
+          )
+          $lines -join "`n" | Set-Content notes.md -Encoding UTF8
+          gh release create "v$v" dist/Lumen-Setup.exe dist/Lumen-portable.zip --title "Lumen $v" --notes-file notes.md --latest

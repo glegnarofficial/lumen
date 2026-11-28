@@ -2,22 +2,29 @@
 
 > Steam, Epic, GOG, Ubisoft, EA, Battle.net, Rockstar, Riot, Amazon, Xbox und eigene Spiele in einer cleanen Bibliothek – dazu Preisvergleich in Euro, Wunschliste mit Preisalarm, Bewertungen und ein Check, wie gut ein Spiel auf deinem PC läuft.
 
-**Download:** oben auf **Code → Download ZIP**, entpacken, `Lumen_starten.bat` doppelklicken.
-Updates holt sich Lumen danach automatisch von hier (Knopf **Updates** unten links).
+## Installieren (empfohlen)
 
+1. Auf **[Releases → Lumen-Setup.exe](https://github.com/glegnarofficial/lumen/releases/latest)** klicken und herunterladen.
+2. Doppelklicken und durchklicken – fertig. **Kein Python nötig, keine Admin-Rechte.**
+
+Lumen landet im Startmenü (auf Wunsch auch auf dem Desktop und im Autostart). Updates holt sich Lumen danach selbst – Knopf **Updates** unten links. Deinstallieren geht ganz normal über *Einstellungen → Apps*.
+
+> **„Der Computer wurde durch Windows geschützt“?** Das zeigt Windows bei jedem Programm, das (noch) nicht kostenpflichtig signiert ist. Auf **Weitere Informationen → Trotzdem ausführen** klicken.
+
+Lieber ohne Installation? In den Releases liegt auch **Lumen-portable.zip** – entpacken, `Lumen.exe` starten.
 
 Lumen sammelt deine installierten Spiele aus **Steam, Epic Games, GOG, Ubisoft Connect, EA App, Battle.net, Rockstar, Riot, Amazon Games und Xbox/Game Pass** automatisch in einer aufgeräumten Bibliothek. Jede andere `.exe` (z. B. Minecraft) kannst du per Klick ergänzen.
 
-## Starten
+## Aus dem Quellcode starten (für Bastler)
 
 1. **Python installieren** (einmalig): https://www.python.org/downloads/ – beim Installieren den Haken bei **„Add python.exe to PATH“** setzen.
-2. Doppelklick auf **`Lumen_starten.bat`**.
+2. Oben auf **Code → Download ZIP**, entpacken, Doppelklick auf **`Lumen_starten.bat`**.
    Beim ersten Start richtet sich Lumen kurz selbst ein (ca. 30 Sekunden), danach startet es sofort.
 
-Lumen nutzt WebView2 für die Oberfläche. Unter Windows 11 ist das schon installiert, unter Windows 10 meistens auch.
+Lumen nutzt WebView2 für die Oberfläche. Unter Windows 11 ist das schon installiert, unter Windows 10 meistens auch (der Installer ergänzt es sonst automatisch).
 
-### Als eigene .exe (optional)
-Nach dem ersten Start einmal **`Als_EXE_bauen.bat`** ausführen. Danach liegt eine einzelne `Lumen.exe` im Ordner `dist`, die du überallhin kopieren, an die Taskleiste anheften oder in den Autostart legen kannst.
+### Installer selbst bauen
+Nach dem ersten Start **`Installer_bauen.bat`** ausführen. Das baut Lumen als Programm und daraus `dist\Lumen-Setup.exe` (Inno Setup wird bei Bedarf automatisch installiert). Automatisch passiert das auch auf GitHub: jede neue Versionsnummer in `version.py` erzeugt eine neue Release mit Installer.
 
 ## Fenster
 
@@ -195,7 +202,7 @@ Unten links auf **Updates** klicken:
 - **Online nach Updates suchen** – wenn Lumen in einem GitHub-Repository liegt (Repo unter „Automatisch über GitHub aktualisieren“ eintragen, z. B. `nutzer/lumen`). Lumen prüft dann beim Start, ob es ein neueres Release oder eine neuere `version.py` gibt, und zeigt einen grünen Punkt am Update-Knopf.
 
 Backups der letzten drei Versionen liegen in `%APPDATA%\Lumen\backups`.
-Die EXE-Version kann sich nicht selbst aktualisieren – dort die neue ZIP entpacken und `Als_EXE_bauen.bat` erneut ausführen.
+Die installierte Version (Lumen-Setup.exe) lädt beim Update einfach den neuen Installer und startet danach neu. Die portable ZIP-Version aktualisierst du, indem du die neue ZIP entpackst.
 
 ## Wenn Lumen nicht startet
 

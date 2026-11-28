@@ -25,7 +25,7 @@ from pathlib import Path
 import net
 from version import VERSION
 
-APP_DIR = Path(__file__).resolve().parent
+APP_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 KEEP = {".venv", "einrichtung_log.txt", "dist", "build", "__pycache__", "Lumen.spec", ".github", "tests", "tools", "_selftest_appdata"}
 _HEADERS = {"User-Agent": "Lumen-Updater", "Accept": "application/vnd.github+json"}
 
@@ -36,6 +36,14 @@ class UpdateError(Exception):
 
 def is_frozen() -> bool:
     return getattr(sys, "frozen", False)
+
+
+SETUP_NAME = "Lumen-Setup.exe"
+
+
+def is_installed() -> bool:
+    """True, wenn Lumen über Lumen-Setup.exe installiert wurde (dann aktualisiert der Installer)."""
+    return is_frozen() and any(Path(sys.executable).parent.glob("unins*.exe"))
 
 
 def parse_version(v: str):
@@ -128,9 +136,11 @@ def _install_requirements(old_req: str):
 
 
 def install(info: dict, backup_dir: Path) -> dict:
+    if info.get("setup"):
+        return run_setup(info)
     if is_frozen():
         raise UpdateError("Die EXE-Version kann sich nicht selbst aktualisieren. "
-                          "Neue ZIP entpacken und Als_EXE_bauen.bat erneut ausführen.")
+                          "Bitte Lumen-Setup.exe von GitHub installieren oder die neue portable ZIP entpacken.")
     root, tmp = Path(info["root"]), Path(info["tmp"])
     if not root.is_dir():
         raise UpdateError("Update-Dateien nicht mehr vorhanden – bitte erneut auswählen.")
@@ -149,6 +159,54 @@ def install(info: dict, backup_dir: Path) -> dict:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return {"version": info["version"], "backup": str(backup)}
+
+
+def inspect_setup(path: str, version: str = "?") -> dict:
+    p = Path(path)
+    if not p.is_file() or p.stat().st_size < 1_000_000 or p.read_bytes()[:2] != b"MZ":
+        raise UpdateError("Das ist kein gültiger Lumen-Installer.")
+    return {"setup": str(p), "version": version}
+
+
+def run_setup(info: dict) -> dict:
+    """Startet den neuen Installer still – er schließt Lumen, ersetzt die Dateien und startet Lumen neu."""
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    try:
+        subprocess.Popen([info["setup"], "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+                          "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/RELAUNCH=1"],
+                         creationflags=flags, close_fds=True)
+    except OSError as exc:
+        raise UpdateError(f"Installer konnte nicht gestartet werden ({exc}).") from exc
+    return {"version": info.get("version", "?"), "backup": "", "setup": True}
+
+
+def check_release(repo: str) -> dict:
+    """Für die installierte Version: neueste GitHub-Release mit Lumen-Setup.exe."""
+    repo = normalize_repo(repo)
+    page = f"https://github.com/{repo}/releases/latest"
+    tag, notes, err = "", "", None
+    try:
+        rel = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest", api=True))
+        tag, notes = rel.get("tag_name") or "", (rel.get("body") or "").strip()[:1500]
+    except Exception as exc:  # noqa: BLE001  (z. B. API-Limit) -> Weiterleitung der Release-Seite lesen
+        err = exc
+        try:
+            req = urllib.request.Request(page, method="HEAD", headers={"User-Agent": "Lumen"})
+            with net.urlopen(req, timeout=20) as resp:
+                tag = resp.geturl().rstrip("/").rsplit("/", 1)[-1]
+        except Exception as exc2:  # noqa: BLE001
+            err = exc2
+    if not tag or tag == "latest":
+        raise UpdateError("GitHub ist nicht erreichbar: " + (net.describe(err) if err else "keine Release gefunden"))
+    version = tag.lstrip("vV")
+    changes = []
+    try:
+        changes = parse_changelog(_get(f"https://raw.githubusercontent.com/{repo}/{tag}/CHANGELOG.md").decode("utf-8", "ignore"), VERSION)
+    except Exception:  # noqa: BLE001
+        pass
+    url = f"https://github.com/{repo}/releases/download/{tag}/{SETUP_NAME}"
+    return {"version": version, "url": url, "notes": notes, "changes": changes, "current": VERSION,
+            "browser_url": page, "setup": True}
 
 
 def restart():
@@ -222,7 +280,8 @@ def check_github(repo: str) -> dict:
                     "current": VERSION, "browser_url": zip_url(repo, branch)}
     try:  # Rückfall: Releases über die API
         rel = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest", api=True))
-        asset = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")), None)
+        asset = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")
+                      and "portable" not in a.get("name", "").lower()), None)
         url = asset["browser_download_url"] if asset else rel.get("zipball_url")
         return {"version": (rel.get("tag_name") or "").lstrip("vV"), "url": url,
                 "notes": (rel.get("body") or "").strip()[:1500], "current": VERSION, "browser_url": url}
@@ -241,7 +300,8 @@ def download(url: str) -> str:
         data = _get(url, timeout=180)
     except Exception as exc:  # noqa: BLE001
         raise UpdateError("Download fehlgeschlagen: " + net.describe(exc)) from exc
-    fd, path = tempfile.mkstemp(prefix="lumen_dl_", suffix=".zip")
+    suffix = ".exe" if url.lower().endswith(".exe") else ".zip"
+    fd, path = tempfile.mkstemp(prefix="lumen_dl_", suffix=suffix)
     with os.fdopen(fd, "wb") as fh:
         fh.write(data)
     return path

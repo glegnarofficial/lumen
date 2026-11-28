@@ -7,3 +7,4 @@ build/
 einrichtung_log.txt
 _selftest_appdata/
 .pytest_cache/
+installer/MicrosoftEdgeWebview2Setup.exe
