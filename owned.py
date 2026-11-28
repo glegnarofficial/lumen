@@ -1,8 +1,9 @@
 """Spiele, die dir gehören, aber nicht installiert sind.
 
 Steam:  1) mit eigenem Web-API-Schlüssel (vollständig, auch bei privatem Profil)
-        2) über das öffentliche Profil (Spieleliste muss „öffentlich“ sein)
-        3) immer zusätzlich: Spiele, die auf diesem PC schon einmal gespielt wurden (localconfig.vdf)
+        2) über das öffentliche Profil (Steam liefert das seit 2025 ohne Schlüssel meist nicht mehr)
+        3) ohne Schlüssel: die Bibliothek des Steam-Clients auf diesem PC (Bild-Cache aller Spiele der Bibliothek)
+        4) immer zusätzlich: Spiele, die auf diesem PC schon einmal gespielt wurden (localconfig.vdf)
 Epic:   Katalog-Cache des Epic Games Launchers (enthält alle Spiele des Kontos, auch Gratis-Aktionen)
 """
 from __future__ import annotations
@@ -115,8 +116,7 @@ def steam_owned_public(id64: str) -> list[dict]:
     if m:
         return [{"appid": str(g["appid"]), "name": g.get("name") or "", "playtime": int(float(g.get("hours_forever") or 0) * 60),
                  "last": int(g.get("last_played") or 0)} for g in json.loads(m.group(1))]
-    raise OwnedError("Deine Steam-Spieleliste ist privat. In Steam: Profil → Profil bearbeiten → Privatsphäre → "
-                     "„Spieldetails“ auf „Öffentlich“ stellen – oder einen eigenen API-Schlüssel eintragen.")
+    raise OwnedError("Steam gibt die Spieleliste ohne Schlüssel nicht heraus.")
 
 
 def steam_local_history() -> list[dict]:
@@ -127,6 +127,24 @@ def steam_local_history() -> list[dict]:
     stats = scanners.steam_playtime(root)
     return [{"appid": a, "name": "", "playtime": p, "last": last} for a, (p, last) in stats.items()
             if a.isdigit() and (p or last) and a not in scanners.STEAM_SKIP_IDS]
+
+
+def steam_library_cache() -> list[dict]:
+    """Alle Spiele, die der Steam-Client auf diesem PC in deiner Bibliothek anzeigt (aus dem Bild-Cache)."""
+    root = scanners._steam_root()
+    cache = root / "appcache" / "librarycache" if root else None
+    if not cache or not cache.is_dir():
+        return []
+    ids = set()
+    for p in cache.iterdir():
+        name = p.name
+        if p.is_dir() and name.isdigit():          # neues Format: librarycache/<appid>/…
+            ids.add(name)
+        else:                                       # altes Format: <appid>_library_600x900.jpg
+            m = re.match(r"(\d+)_(library|header|logo|icon)", name)
+            if m:
+                ids.add(m.group(1))
+    return [{"appid": a, "name": "", "playtime": 0, "last": 0} for a in sorted(ids, key=int)]
 
 
 def steam_entry(g: dict) -> dict:
@@ -174,24 +192,43 @@ def collect(settings: dict, name_lookup=None) -> dict:
         try:
             acc = resolve_steam_id(profile, key)
             result["steam"].update(acc)
-            steam = steam_owned_api(acc["id64"], key) if key else steam_owned_public(acc["id64"])
-            result["steam"]["count"] = len(steam)
-            result["steam"]["ok"] = True
         except (OwnedError, ValueError, KeyError) as exc:
             result["steam"].update({"ok": False, "error": str(exc)})
+        if result["steam"].get("id64"):
+            try:
+                steam = steam_owned_api(result["steam"]["id64"], key) if key else steam_owned_public(result["steam"]["id64"])
+                result["steam"].update({"ok": True, "via": "api" if key else "profil"})
+            except (OwnedError, ValueError, KeyError) as exc:
+                if key:
+                    result["steam"].update({"ok": False, "error": str(exc)})
+    if not steam:  # ohne Schlüssel: Bibliothek des Steam-Clients auf diesem PC
+        steam = steam_library_cache()
+        if steam:
+            result["steam"].update({"ok": True, "via": "client"})
+            result["steam"].pop("error", None)
+        elif profile and not result["steam"].get("error"):
+            result["steam"].update({"ok": False, "error": "Steam gibt deine Spieleliste ohne Schlüssel nicht heraus und auf diesem PC "
+                                    "wurde keine Steam-Bibliothek gefunden. Trage einen kostenlosen Web-API-Schlüssel ein."})
     seen = {g["appid"] for g in steam}
-    local = [g for g in steam_local_history() if g["appid"] not in seen]
-    if local and name_lookup:  # Namen für lokale Einträge nachschlagen
+    steam += [g for g in steam_local_history() if g["appid"] not in seen]
+    local = {a: (p, last) for a, (p, last) in (scanners.steam_playtime(scanners._steam_root()).items() if scanners._steam_root() else [])}
+    for g in steam:  # Spielzeit aus dem lokalen Verlauf ergänzen
+        if g["appid"] in local and not g.get("playtime"):
+            g["playtime"], g["last"] = local[g["appid"]]
+    missing = [g["appid"] for g in steam if not g["name"]]
+    if missing and name_lookup:
         try:
-            names = name_lookup([g["appid"] for g in local])
-            for g in local:
-                g["name"] = names.get(g["appid"], "")
+            names = name_lookup(missing)
+            for g in steam:
+                if not g["name"]:
+                    g["name"] = names.get(g["appid"], "")
         except Exception:  # noqa: BLE001
             pass
-    local = [g for g in local if g["name"] and not scanners.STEAM_SKIP_NAME.search(g["name"])]
-    result["steam"]["local"] = len(local)
-    result["games"] += [steam_entry(g) for g in steam + local
-                        if g["appid"] not in scanners.STEAM_SKIP_IDS and not scanners.STEAM_SKIP_NAME.search(g["name"] or "")]
+    steam = [g for g in steam if g["name"] and g["appid"] not in scanners.STEAM_SKIP_IDS
+             and not scanners.STEAM_SKIP_NAME.search(g["name"])
+             and not re.search(r"\b(demo|playtest|beta|benchmark|trailer|wallpaper engine)\b", g["name"], re.I)]
+    result["steam"]["count"] = len(steam)
+    result["games"] += [steam_entry(g) for g in steam]
     try:
         epic = epic_owned()
         result["epic"] = {"ok": True, "count": len(epic)} if epic else {}

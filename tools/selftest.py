@@ -106,35 +106,6 @@ def _owned_live():
 check("Steam-Besitz (live, öffentliches Profil)", _owned_live)
 
 
-def _owned_diag():
-    import json as _json
-    import re as _re
-    import urllib.parse as _up
-    import owned
-    acc = owned.resolve_steam_id("robinwalker")
-    sid = acc["id64"]
-    out = {}
-    raw = owned._get(f"https://steamcommunity.com/profiles/{sid}/games/?tab=all")
-    m = _re.search(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', raw, _re.S)
-    if m:
-        d = _json.loads(m.group(1))
-        out["loader_has_games"] = "playtime" in _json.dumps(d.get("loaderData"))
-    for name, url in (
-        ("api_nokey", "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?" + _up.urlencode({"steamid": sid, "include_appinfo": 1})),
-        ("api_json", "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?" + _up.urlencode({"input_json": _json.dumps({"steamid": sid, "include_appinfo": True})})),
-        ("recent", "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?" + _up.urlencode({"steamid": sid})),
-    ):
-        try:
-            r = owned._get(url)
-            out[name] = r[:160]
-        except Exception as exc:  # noqa: BLE001
-            out[name] = "ERR " + str(exc)[:80]
-    return out
-
-
-check("Diag Steam-Spielelisten", _owned_diag)
-
-
 def _plugins_live():
     import shutil
     import subprocess

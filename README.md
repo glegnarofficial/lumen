@@ -28,11 +28,10 @@ Nach dem ersten Start **`Installer_bauen.bat`** ausführen. Das baut Lumen als P
 
 ## Alle deine Spiele – auch nicht installierte
 
-Auf der Startseite (oder unter **Einstellungen → Konten**) dein Steam-Profil eintragen, z. B. `https://steamcommunity.com/id/deinname`. Lumen zeigt dann alle Spiele, die dir gehören – nicht installierte grau mit **Installieren**-Knopf (öffnet die Installation in Steam).
+Lumen zeigt auch Spiele, die dir gehören, aber nicht installiert sind – grau mit **Installieren**-Knopf (öffnet die Installation im Store).
 
-- Dafür muss in Steam unter *Profil → Profil bearbeiten → Privatsphäre* die Einstellung **„Spieldetails“ auf „Öffentlich“** stehen.
-- Lieber privat lassen? Dann einen eigenen, kostenlosen **Steam Web-API-Schlüssel** eintragen (steamcommunity.com/dev/apikey, Domain „localhost“) – damit klappt es auch mit privatem Profil. Der Schlüssel bleibt auf deinem PC.
-- Epic-Spiele (auch alle eingesammelten Gratis-Spiele) erkennt Lumen automatisch aus dem Epic Games Launcher.
+- **Steam:** Lumen liest automatisch die Bibliothek deines Steam-Clients auf diesem PC (einfach Steam einmal starten und die Bibliothek öffnen). Für eine immer vollständige Liste unter **Einstellungen → Konten** Steam-Profil und einen kostenlosen **Web-API-Schlüssel** eintragen (steamcommunity.com/dev/apikey, Domain „localhost“). Ohne Schlüssel gibt Steam die Spieleliste seit 2025 nicht mehr heraus. Der Schlüssel bleibt auf deinem PC.
+- **Epic:** alle Spiele des Kontos (auch eingesammelte Gratis-Spiele) automatisch aus dem Epic Games Launcher.
 
 ## Plugins
 

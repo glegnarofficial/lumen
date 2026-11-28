@@ -46,7 +46,7 @@
         </div>
         <div class="home-connect" id="home-connect" hidden>
           <div class="hc-ico"><span data-icon="steam"></span></div>
-          <div class="hc-text"><b>Alle deine Spiele in Lumen</b><span>Verbinde dein Steam-Profil – dann siehst du auch Spiele, die gerade nicht installiert sind, und kannst sie mit einem Klick installieren.</span></div>
+          <div class="hc-text"><b>Alle deine Spiele in Lumen</b><span>Starte Steam einmal und öffne dort deine Bibliothek – oder verbinde dein Steam-Profil. Dann siehst du auch Spiele, die gerade nicht installiert sind, und installierst sie mit einem Klick.</span></div>
           <form class="hc-form" id="hc-form"><input id="hc-profile" placeholder="Steam-Profil-Link, z. B. steamcommunity.com/id/deinname" spellcheck="false" autocomplete="off"><button type="submit" class="btn-primary sm">Verbinden</button></form>
           <button class="icon-btn sm hc-close" id="hc-close" title="Nicht mehr anzeigen"><span data-icon="close"></span></button>
         </div>
@@ -319,13 +319,13 @@
       <p class="hint" style="margin-top:12px">Tastenkürzel anzeigen: <kbd>?</kbd> · Xbox-/PlayStation-Controller werden unterstützt.</p>
       </div>
       <div class="set-pane" data-pane="accounts" hidden>
-        <p class="hint" style="margin-bottom:12px">Damit zeigt Lumen auch Spiele, die dir gehören, aber gerade nicht installiert sind – grau, mit „Installieren“-Knopf.</p>
+        <p class="hint" style="margin-bottom:12px">Lumen zeigt auch Spiele, die dir gehören, aber gerade nicht installiert sind – grau, mit „Installieren“-Knopf. Ohne Angaben liest Lumen dafür die Bibliothek deines Steam-Clients auf diesem PC. Mit Profil und kostenlosem API-Schlüssel ist die Liste immer vollständig, auch auf anderen PCs.</p>
         <label class="field">
           <span>Steam-Profil <em>(Link oder Profilname)</em></span>
           <input id="acc-profile" type="text" placeholder="https://steamcommunity.com/id/deinname" autocomplete="off" spellcheck="false">
         </label>
         <label class="field">
-          <span>Steam Web-API-Schlüssel <em>(optional – nur nötig, wenn deine Spieleliste privat ist)</em></span>
+          <span>Steam Web-API-Schlüssel <em>(optional – für eine immer vollständige Liste)</em></span>
           <input id="acc-key" type="password" placeholder="Schlüssel einfügen" autocomplete="off" spellcheck="false">
         </label>
         <p class="hint">Den Schlüssel bekommst du kostenlos auf <button type="button" class="link-btn" id="acc-key-howto">steamcommunity.com/dev/apikey</button> (als Domain einfach „localhost“ eintragen). Er bleibt nur auf deinem PC.</p>

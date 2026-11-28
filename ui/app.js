@@ -484,7 +484,7 @@ let ownedInfo = null;
 function renderHomeConnect() {
   const box = $('#home-connect');
   if (!ownedInfo) { api('owned_status').then((r) => { ownedInfo = r || {}; if (state.view === 'home') renderHomeConnect(); }).catch(() => {}); box.hidden = true; return; }
-  box.hidden = !!ownedInfo.profile || loadPref('hideConnect', false);
+  box.hidden = !!ownedInfo.profile || (ownedInfo.count || 0) > 0 || loadPref('hideConnect', false);
 }
 
 async function connectSteam(profile, key, statusEl) {
@@ -497,7 +497,8 @@ async function connectSteam(profile, key, statusEl) {
     return r;
   }
   const n = r.count || 0;
-  const msg = `${r.steam?.name ? esc(r.steam.name) + ': ' : ''}${r.steam?.count ?? 0} Steam-Spiele gefunden${n ? `, ${n} davon nicht installiert` : ''}`;
+  const via = { api: 'über deinen API-Schlüssel', profil: 'über dein Profil', client: 'aus deinem Steam-Client' }[r.steam?.via] || '';
+  const msg = `${r.steam?.name ? esc(r.steam.name) + ': ' : ''}${r.steam?.count ?? 0} Steam-Spiele ${via}${n ? ` – ${n} nicht installiert` : ''}`;
   if (statusEl) statusEl.innerHTML = `<span class="ok">${msg}</span>`;
   toast(msg.replace(/<[^>]+>/g, ''), 'steam');
   await load();
@@ -510,7 +511,8 @@ function renderAccounts() {
   $('#acc-key').value = '';
   $('#acc-key').placeholder = st.hasKey ? '•••••••• (gespeichert – leer lassen zum Behalten)' : 'Schlüssel einfügen';
   const s = st.steam || {};
-  $('#acc-status').innerHTML = s.ok ? `<span class="ok">${esc(s.name || 'Steam')}: ${s.count} Spiele${s.local ? ` · ${s.local} weitere aus dem Spielverlauf` : ''}</span>`
+  const via = { api: 'über deinen API-Schlüssel', profil: 'über dein Profil', client: 'aus dem Steam-Client auf diesem PC' }[s.via] || '';
+  $('#acc-status').innerHTML = s.ok ? `<span class="ok">${esc(s.name || 'Steam')}: ${s.count} Spiele ${via}</span>`
     : s.error ? `<span class="bad">${esc(s.error)}</span>` : '';
   $('#acc-epic').textContent = st.epic?.count ? `Epic Games: ${st.epic.count} Spiele aus dem Epic-Launcher erkannt.` : '';
 }

@@ -1,5 +1,9 @@
 # Was ist neu in Lumen
 
+## 2.12.1
+- Gekaufte Steam-Spiele erscheinen jetzt automatisch – Lumen liest dafür die Bibliothek des Steam-Clients auf deinem PC (Steam gibt Spielelisten ohne Schlüssel nicht mehr heraus)
+- Optional: Steam-Profil und kostenloser API-Schlüssel für eine immer vollständige Liste
+
 ## 2.12.0
 - Alle deine Spiele in Lumen: Steam-Profil verbinden (Startseite oder Einstellungen → Konten) – gekaufte, nicht installierte Spiele erscheinen grau mit „Installieren“-Knopf
 - Auch Epic-Spiele aus dem Epic-Launcher (inklusive aller eingesammelten Gratis-Spiele) und Steam-Spiele aus deinem Spielverlauf
