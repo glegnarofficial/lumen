@@ -505,6 +505,21 @@ class Api:
     def deals_tags(self):
         return deals.tag_list()
 
+    def deals_sources(self):
+        return self._deals.source_list()
+
+    def deals_set_source(self, key, on):
+        """Quelle im Shop an- oder ausschalten."""
+        settings = self._state["settings"]
+        if key == "cheapshark":
+            settings["cheapshark"] = bool(on)
+        elif any(key == k for k, *_ in deals.SOURCE_INFO):
+            off = set(settings.get("sources_off") or [])
+            (off.discard if on else off.add)(key)
+            settings["sources_off"] = sorted(off)
+        self._save()
+        return {"sources": self._deals.source_list(), "enabled": self._deals.sources()}
+
     def open_url(self, url):
         if isinstance(url, str) and url.startswith(("https://", "http://")):
             webbrowser.open(url)

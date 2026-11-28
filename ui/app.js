@@ -16,6 +16,8 @@ const SOURCES = {
 };
 
 const ICONS = {
+  sort: '<svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h7M4 17h4"/><path d="M18 5v14m0 0-3-3m3 3 3-3"/></svg>',
+  layers: '<svg viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5"/><path d="m3.5 16 8.5 4.5 8.5-4.5" opacity=".55"/></svg>',
   folder2: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   list: '<svg viewBox="0 0 24 24"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><circle cx="4.8" cy="6.5" r="1"/><circle cx="4.8" cy="12" r="1"/><circle cx="4.8" cy="17.5" r="1"/></svg>',
@@ -905,7 +907,7 @@ async function pumpPerf() {
 function applyPerfFilter(results) {
   const ok = new Set(['great', 'good', 'ok']);
   let pending = 0, shown = 0;
-  document.querySelectorAll('#deal-grid .deal').forEach((card) => {
+  document.querySelectorAll('#deal-grid .deal, #deal-groups .deal').forEach((card) => {
     const app = card.dataset.app;
     if (!app) { card.hidden = true; return; }
     const p = perfCache[app];
@@ -913,6 +915,7 @@ function applyPerfFilter(results) {
     card.hidden = !ok.has(p.level);
     if (!card.hidden) shown++;
   });
+  document.querySelectorAll('#deal-groups .deal-group').forEach((g) => { g.hidden = !g.querySelector('.deal:not([hidden])') && !pending; });
   $('#shop-count').textContent = pending ? `Prüfe Leistung … ${shown} passend, ${pending} offen` : `${shown} laufen auf deinem PC`;
   if (pending) pumpPerf();
   void results;
@@ -951,13 +954,11 @@ function ratingsBlock(list) {
 
 /* ======================================================================= Preisvergleich */
 const CURRENCY_SIGN = { EUR: '€', CHF: 'CHF', GBP: '£', USD: '$' };
-const SOURCE_NAMES = [['steam', 'Steam'], ['gog', 'GOG'], ['epic', 'Epic'], ['itad', 'IsThereAnyDeal'], ['cheapshark', 'CheapShark'],
-  ['itch', 'itch.io'], ['freetogame', 'FreeToGame'], ['gamerpower', 'GamerPower'], ['github', 'GitHub']];
 const SCOPE_SOURCES = { all: null, shops: ['steam', 'gog', 'epic', 'itad', 'cheapshark'], indie: ['itch', 'freetogame', 'gamerpower', 'epic'], opensource: ['github'] };
 const shop = {
   f: { query: '', price: 'any', sale: false, tags: [], sort: 'relevance', scope: 'all', rating: 0 },
   perfFilter: false,
-  data: null, loading: false, error: null, started: false, token: 0, status: {}, tags: [], free: null,
+  data: null, loading: false, error: null, started: false, token: 0, status: {}, tags: [], free: null, srcList: [],
 };
 const fmtCache = {};
 function fmtPrice(v, cur) {
@@ -989,8 +990,10 @@ function goShop(query) {
 async function startShop() {
   shop.started = true;
   loadSystem().then(renderSources);
-  const [settings, tags] = await Promise.all([ensureSettings(), api('deals_tags')]);
+  const [settings, tags, srcList] = await Promise.all([ensureSettings(), api('deals_tags'), api('deals_sources').catch(() => [])]);
   shop.tags = tags || [];
+  shop.srcList = srcList || [];
+  void settings;
   renderFilters();
   renderSources();
   loadFree();
@@ -1040,14 +1043,15 @@ function moveScopeThumb() {
 
 function renderFilters() {
   const sign = CURRENCY_SIGN[state.settings?.currency] || '€';
-  document.querySelectorAll('.chip[data-price]').forEach((c) => {
+  document.querySelectorAll('#price-seg [data-price]').forEach((c) => {
     const p = c.dataset.price;
-    if (p !== 'free') c.textContent = `bis ${p} ${sign}`;
+    if (!['free', 'any'].includes(p)) c.textContent = `bis ${p} ${sign}`;
     c.classList.toggle('on', shop.f.price === p);
   });
-  hydrateIcons($('.filters'));
+  hydrateIcons($('.shop-hero'));
   $('.chip[data-sale]').classList.toggle('on', shop.f.sale);
-  document.querySelectorAll('.chip[data-rating]').forEach((c) => c.classList.toggle('on', shop.f.rating === +c.dataset.rating));
+  document.querySelectorAll('#rating-seg [data-rating]').forEach((c) => c.classList.toggle('on', shop.f.rating === +c.dataset.rating));
+  renderActiveFilters();
   $('.chip[data-perf]').classList.toggle('on', shop.perfFilter);
   const tagsOpen = loadPref('tagsOpen', false) || shop.f.tags.length > 0;
   $('#tag-row').hidden = !tagsOpen;
@@ -1059,27 +1063,116 @@ function renderFilters() {
   document.querySelectorAll('#scope [data-scope]').forEach((b) => b.classList.toggle('on', b.dataset.scope === shop.f.scope));
   requestAnimationFrame(moveScopeThumb);
   $('#shop-clear').hidden = !$('#shop-q').value;
-  $('#f-reset').hidden = isDefault() && shop.f.sort === 'relevance';
+  $('#f-reset').hidden = (isDefault() && shop.f.sort === 'relevance') || !$('#active-filters').hidden;
 }
+
+const SRC_GROUPS = [['shops', 'Shops & Preise'], ['indie', 'Indie & Gratis'], ['opensource', 'Open Source']];
+function srcState(key) { return shop.status[key]; }
 
 function renderSources() {
   const s = state.settings;
   if (!s) return;
-  const allowed = SCOPE_SOURCES[shop.f.scope];
-  const parts = SOURCE_NAMES.filter(([key]) => !allowed || allowed.includes(key)).map(([key, name]) => {
-    if (!s.sources?.[key]) {
-      if (key === 'itad') return `<span class="src off">${name} <button class="link-btn" type="button" data-open-settings>Key hinzufügen</button></span>`;
-      return `<span class="src off">${name} (aus)</span>`;
-    }
-    const st = shop.status[key];
-    const label = key === 'cheapshark' ? `${name} ≈` : name;
-    if (!st) return `<span class="src">${label}</span>`;
-    return st.ok ? `<span class="src ok" title="${st.count ?? ''} Treffer">${label}</span>`
-                 : `<span class="src err" title="${esc(st.error || '')}">${label} – ${esc(st.error || 'Fehler')}</span>`;
-  });
+  const list = shop.srcList || [];
+  const on = list.filter((x) => x.on);
+  $('#src-count').textContent = list.length ? `${on.length}/${list.length}` : '';
+  $('#src-btn').classList.toggle('warn', list.some((x) => !x.on && !x.needsKey));
+  const failed = on.filter((x) => srcState(x.key) && !srcState(x.key).ok).map((x) => x.name);
   const sp = state.system?.profile;
-  $('#sources').innerHTML = `<span>Quellen:</span>${parts.join('')}<span>· Preise in ${esc(s.currency)}</span>` +
-    (sp ? `<span class="sys-line">${icon('cpu')}${esc(sp.gpu || 'GPU ?')} · ${esc((sp.cpu || 'CPU ?').replace(/\s*\d+-Core Processor/i, ''))} · ${sp.ram_gb || '?'} GB <button class="link-btn" type="button" data-open-settings="pc">ändern</button></span>` : '');
+  $('#sources').innerHTML = [
+    `<span>${icon('globe')}Preise in <b>${esc(s.currency)}</b></span>`,
+    list.length ? `<span>${on.length} von ${list.length} Quellen aktiv${failed.length ? ` · <em class="bad">${esc(failed.join(', '))} nicht erreichbar</em>` : ''}</span>` : '',
+    sp ? `<span class="sys-line">${icon('cpu')}${esc(sp.gpu || 'GPU ?')} · ${esc((sp.cpu || 'CPU ?').replace(/\s*\d+-Core Processor/i, ''))} · ${sp.ram_gb || '?'} GB <button class="link-btn" type="button" data-open-settings="pc">ändern</button></span>` : '',
+  ].filter(Boolean).join('');
+  if (!$('#src-pop').hidden) renderSrcPop();
+}
+
+function renderSrcPop() {
+  const list = shop.srcList || [];
+  const allowed = SCOPE_SOURCES[shop.f.scope];
+  $('#src-pop').innerHTML = `
+    <div class="src-pop-head"><b>Quellen</b><span>Wähle, wo Lumen nach Spielen und Preisen sucht.</span></div>
+    ${SRC_GROUPS.map(([g, label]) => `
+      <div class="src-group"><div class="src-glabel">${label}</div>
+      ${list.filter((x) => x.group === g).map((x) => {
+        const st = srcState(x.key);
+        const dot = !x.on ? 'off' : !st ? '' : st.ok ? 'ok' : 'err';
+        const info = x.needsKey ? 'Braucht einen kostenlosen Key' : !x.on ? x.desc
+          : st && !st.ok ? `Fehler: ${st.error || 'nicht erreichbar'}` : st && st.count !== undefined ? `${x.desc} · ${st.count} Treffer` : x.desc;
+        const dim = allowed && !allowed.includes(x.key) ? ' dim' : '';
+        return `<div class="src-item${dim}">
+          <span class="src-dot ${dot}"></span>
+          <span class="src-text"><b>${esc(x.name)}</b><small class="${dot === 'err' ? 'bad' : ''}">${esc(info)}</small></span>
+          ${x.needsKey ? '<button type="button" class="link-btn" data-open-settings="prices">Key eintragen</button>'
+            : `<button type="button" class="switch ${x.on ? 'on' : ''}" data-src="${x.key}" role="switch" aria-checked="${x.on}" title="${x.on ? 'Ausschalten' : 'Einschalten'}"><i></i></button>`}
+        </div>`;
+      }).join('')}</div>`).join('')}
+    <div class="src-pop-foot"><button type="button" class="link-btn" data-src-all>Alle einschalten</button><span>Änderungen gelten sofort</span></div>`;
+}
+
+function toggleSrcPop(force) {
+  const pop = $('#src-pop');
+  const open = force ?? pop.hidden;
+  if (!open) { hideAnimated(pop); $('#src-btn').classList.remove('open'); return; }
+  renderSrcPop();
+  const r = $('#src-btn').getBoundingClientRect();
+  const host = $('#shop').getBoundingClientRect();
+  pop.style.top = (r.bottom - host.top + 8) + 'px';
+  pop.style.right = Math.max(0, host.right - r.right) + 'px';
+  showEl(pop);
+  $('#src-btn').classList.add('open');
+}
+
+async function setSource(key, on) {
+  const res = await api('deals_set_source', key, on).catch(() => null);
+  if (!res) return;
+  shop.srcList = res.sources;
+  if (state.settings) { state.settings.sources = res.enabled; if (key === 'cheapshark') state.settings.cheapshark = on; }
+  if (!on) delete shop.status[key];
+  renderSources();
+  renderSrcPop();
+  clearTimeout(setSource._t);
+  setSource._t = setTimeout(() => { loadFree(); runSearch(); }, 350); // mehrere Klicks bündeln
+}
+
+function renderActiveFilters() {
+  const f = shop.f, sign = CURRENCY_SIGN[state.settings?.currency] || '€';
+  const chips = [];
+  if (f.query) chips.push(['query', `„${f.query}“`]);
+  if (f.price === 'free') chips.push(['price', 'Gratis']);
+  else if (f.price !== 'any') chips.push(['price', `bis ${f.price} ${sign}`]);
+  if (f.rating) chips.push(['rating', `ab ${f.rating} % positiv`]);
+  if (f.sale) chips.push(['sale', 'Im Angebot']);
+  if (shop.perfFilter) chips.push(['perf', 'Läuft auf meinem PC']);
+  for (const t of f.tags) chips.push(['tag:' + t, tagLabel(t)]);
+  const box = $('#active-filters');
+  box.hidden = !chips.length;
+  box.innerHTML = chips.map(([k, l]) => `<button type="button" class="af" data-af="${esc(k)}">${esc(l)}${icon('close')}</button>`).join('') +
+    (chips.length > 1 ? '<button type="button" class="link-btn" data-af="all">Alle entfernen</button>' : '');
+}
+
+function removeFilter(k) {
+  const f = shop.f;
+  if (k === 'all') { $('#f-reset').click(); return; }
+  if (k === 'query') { f.query = ''; $('#shop-q').value = ''; }
+  else if (k === 'price') f.price = 'any';
+  else if (k === 'rating') f.rating = 0;
+  else if (k === 'sale') f.sale = false;
+  else if (k === 'perf') { shop.perfFilter = false; renderFilters(); animateNext = true; renderShop(); animateNext = false; return; }
+  else if (k.startsWith('tag:')) f.tags = f.tags.filter((t) => t !== k.slice(4));
+  runSearch();
+}
+
+const RESULT_GROUPS = [
+  ['shops', 'In Shops', 'Steam, GOG, Epic & mehr – mit Preisvergleich', (r) => (r.kinds || ['store']).some((k) => k === 'store' || k === 'giveaway')],
+  ['indie', 'Indie & Free-to-Play', 'itch.io, FreeToGame und Gratis-Aktionen', (r) => !(r.kinds || []).includes('opensource')],
+  ['opensource', 'Open Source', 'Frei und quelloffen – kostenlos spielbar', () => true],
+];
+function groupResults(results) {
+  if (shop.f.scope !== 'all' || shop.f.sort !== 'relevance') return null;
+  const buckets = RESULT_GROUPS.map(() => []);
+  for (const r of results) buckets[RESULT_GROUPS.findIndex(([, , , test]) => test(r))].push(r);
+  const used = buckets.filter((b) => b.length).length;
+  return used > 1 ? buckets : null;
 }
 
 function renderShop() {
@@ -1106,8 +1199,10 @@ function renderShop() {
   $('#shop-title').textContent = title;
 
   const grid = $('#deal-grid');
+  const groupsEl = $('#deal-groups');
   const empty = $('#shop-empty');
   if (shop.loading) {
+    groupsEl.replaceChildren();
     $('#shop-count').textContent = '';
     empty.hidden = true;
     grid.innerHTML = Array.from({ length: 8 }, () => '<div class="deal skeleton"><div class="deal-img"></div><div class="deal-body"><span class="t"></span><span class="price-row"></span></div></div>').join('');
@@ -1117,6 +1212,7 @@ function renderShop() {
   $('#shop-count').textContent = results.length ? `${results.length} Spiele` : '';
   if (shop.error || !results.length) {
     grid.replaceChildren();
+    groupsEl.replaceChildren();
     empty.hidden = false;
     $('#shop-empty-title').textContent = shop.error ? 'Das hat nicht geklappt' : 'Nichts gefunden';
     $('#shop-empty-text').textContent = shop.error || (shop.f.tags.length > 1 ? 'Mit weniger Tags findest du mehr – Tags werden kombiniert.' : 'Probier einen anderen Suchbegriff oder weniger Filter.');
@@ -1124,7 +1220,32 @@ function renderShop() {
   }
   empty.hidden = true;
   const owned = ownedSet();
-  fillGrid(grid, results.map((r) => dealCard(r, owned.has(norm(r.title)))));
+  const groups = groupResults(results);
+  if (groups) {
+    grid.replaceChildren();
+    groupsEl.replaceChildren(...RESULT_GROUPS.map(([key, label, sub], gi) => {
+      const items = groups[gi];
+      if (!items.length) return null;
+      const sec = document.createElement('section');
+      sec.className = 'deal-group';
+      sec.dataset.group = key;
+      const LIMIT = 12;
+      sec.innerHTML = `<div class="group-head"><h3>${label}</h3><span class="count">${items.length}</span><span class="group-sub">${sub}</span>
+        <span class="spacer"></span>${items.length > LIMIT ? `<button type="button" class="link-btn" data-more>Alle ${items.length} zeigen</button>` : ''}</div><div class="deal-grid"></div>`;
+      const g = sec.querySelector('.deal-grid');
+      fillGrid(g, items.slice(0, LIMIT).map((r) => dealCard(r, owned.has(norm(r.title)))));
+      sec.querySelector('[data-more]')?.addEventListener('click', (e) => {
+        e.currentTarget.remove();
+        g.append(...items.slice(LIMIT).map((r) => dealCard(r, owned.has(norm(r.title)))));
+        observePerf(g);
+        if (shop.perfFilter) applyPerfFilter(results);
+      });
+      return sec;
+    }).filter(Boolean));
+  } else {
+    groupsEl.replaceChildren();
+    fillGrid(grid, results.map((r) => dealCard(r, owned.has(norm(r.title)))));
+  }
   observePerf(grid);
   if (shop.perfFilter) applyPerfFilter(results);
 }
@@ -1260,9 +1381,37 @@ function bindShopEvents() {
   q.addEventListener('input', () => { shop.f.query = q.value.trim(); $('#shop-clear').hidden = !q.value; queueSearch(); });
   $('#shop-form').addEventListener('submit', (e) => { e.preventDefault(); shop.f.query = q.value.trim(); runSearch(); });
   $('#shop-clear').onclick = () => { q.value = ''; shop.f.query = ''; runSearch(); q.focus(); };
-  document.querySelectorAll('.chip[data-price]').forEach((c) => (c.onclick = () => {
-    shop.f.price = shop.f.price === c.dataset.price ? 'any' : c.dataset.price; runSearch();
-  }));
+  $('#price-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-price]');
+    if (!b || b.dataset.price === shop.f.price) return;
+    shop.f.price = b.dataset.price; runSearch();
+  });
+  $('#rating-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rating]');
+    if (!b || +b.dataset.rating === shop.f.rating) return;
+    shop.f.rating = +b.dataset.rating; runSearch();
+  });
+  $('#active-filters').addEventListener('click', (e) => { const b = e.target.closest('[data-af]'); if (b) removeFilter(b.dataset.af); });
+  $('#src-btn').onclick = (e) => { e.stopPropagation(); toggleSrcPop(); };
+  $('#src-pop').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const sw = e.target.closest('[data-src]');
+    if (sw) {
+      const on = !sw.classList.contains('on');
+      const list = shop.srcList || [];
+      if (!on && list.filter((x) => x.on).length <= 1) { toast('Mindestens eine Quelle muss an bleiben', 'alert'); return; }
+      sw.classList.toggle('on', on);
+      setSource(sw.dataset.src, on);
+      return;
+    }
+    if (e.target.closest('[data-src-all]')) {
+      for (const x of shop.srcList || []) if (!x.on && !x.needsKey) setSource(x.key, true);
+      return;
+    }
+    if (e.target.closest('[data-open-settings]')) { toggleSrcPop(false); openSettings('prices'); }
+  });
+  document.addEventListener('click', () => { if (!$('#src-pop').hidden) toggleSrcPop(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#src-pop').hidden) { e.stopImmediatePropagation(); toggleSrcPop(false); } }, true);
   $('.chip[data-sale]').onclick = () => { shop.f.sale = !shop.f.sale; runSearch(); };
   $('#tag-row').addEventListener('click', (e) => {
     const c = e.target.closest('[data-tag]');
@@ -1278,9 +1427,6 @@ function bindShopEvents() {
   };
   $('#f-sort').onchange = (e) => { shop.f.sort = e.target.value; runSearch(); };
   $('#f-reset').onclick = () => { shop.f = { query: '', price: 'any', sale: false, tags: [], sort: 'relevance', scope: 'all', rating: 0 }; shop.perfFilter = false; q.value = ''; runSearch(); };
-  document.querySelectorAll('.chip[data-rating]').forEach((c) => (c.onclick = () => {
-    shop.f.rating = shop.f.rating === +c.dataset.rating ? 0 : +c.dataset.rating; runSearch();
-  }));
   $('.chip[data-perf]').onclick = () => { shop.perfFilter = !shop.perfFilter; renderFilters(); animateNext = true; renderShop(); animateNext = false; };
   $('#scope').addEventListener('click', (e) => {
     const b = e.target.closest('[data-scope]');
@@ -1348,6 +1494,7 @@ async function saveSettings() {
     return;
   }
   state.settings = res;
+  if (shop.started) { api('deals_sources').then((l) => { shop.srcList = l || []; renderSources(); }).catch(() => {}); }
   shop.status = {};
   closeModal($('#settings-modal'));
   toast('Einstellungen gespeichert', 'gear');
@@ -1991,6 +2138,8 @@ const Mock = (() => {
     update_check: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true, notes: '• Neue Filter\n• Schnellere Cover' }),
     update_download: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true }),
     update_install: () => wait({ ok: true, version: '1.6.0' }),
+    deals_sources: () => wait(mockSrc),
+    deals_set_source: (k, on) => { mockSrc.find((x) => x.key === k).on = on; return wait({ sources: mockSrc.map((x) => ({ ...x })), enabled: Object.fromEntries(mockSrc.map((x) => [x.key, x.on])) }); },
     deals_tags: () => wait([['action','Action'],['adventure','Abenteuer'],['rpg','Rollenspiel'],['strategy','Strategie'],['shooter','Shooter'],['simulation','Simulation'],['openworld','Open World'],['survival','Survival'],['horror','Horror'],['racing','Rennspiel'],['sports','Sport'],['puzzle','Puzzle'],['indie','Indie'],['casual','Casual'],['coop','Koop'],['multiplayer','Multiplayer'],['opensource','Open Source']].map(([key,label]) => ({ key, label }))),
     deals_free: () => wait({ ok: true, currency: 'EUR', results: mockFree }),
     deals_search: (f) => {
@@ -1998,6 +2147,7 @@ const Mock = (() => {
       let r = mockDeals.filter((d) => (!f.rating || d.rating.pct >= f.rating) && (!f.query || norm(d.title).includes(norm(f.query)))
         && (f.price === 'any' || (f.price === 'free' ? d.best.price === 0 : d.best.price <= +f.price))
         && (!f.sale || d.best.cut > 0) && f.tags.every((t) => d.tags.includes(t)));
+      if (f.scope === 'all' && (f.query || f.price === 'free') && !f.sale) r = [...r, ...mockOss.filter((d) => !f.query || norm(d.title).includes(norm(f.query)))];
       if (f.sort === 'price') r = [...r].sort((a, b) => a.best.price - b.best.price);
       if (f.sort === 'discount') r = [...r].sort((a, b) => b.best.cut - a.best.cut);
       return wait({ ok: true, currency: 'EUR', results: r, sources: [{ name: 'Steam', ok: true, count: 50 }, { name: 'GOG', ok: true, count: 31 }] });
@@ -2023,6 +2173,10 @@ var mockDeals = [
   ['Phasmophobia', 9.79, 13.99, 'Steam', ['horror', 'coop', 'multiplayer']], ['Stardew Valley', 9.99, 13.99, 'Steam', ['simulation', 'indie', 'coop']],
   ['Warframe', 0, 0, 'Steam', ['action', 'shooter', 'coop']], ['Forza Horizon 5', 29.99, 59.99, 'Steam', ['racing', 'openworld']],
 ].map(([title, price, regular, shop, tags], i) => ({ key: 'd' + i, appid: String(1000 + i), rating: { pct: [94, 96, 98, 97, 92, 91, 86, 79, 95, 98, 85, 88][i], count: 10000 + i * 777, desc: 'Sehr positiv', source: 'Steam' }, title, images: [], tags, shops: [shop, 'GOG', 'Fanatical'].slice(0, 1 + (i % 3)), best: { shop, price, regular, cut: regular ? Math.round((1 - price / regular) * 100) : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));
+var mockSrc = [['steam', 'Steam', 'shops', 'Preise, Angebote, Bewertungen'], ['gog', 'GOG', 'shops', 'DRM-freie Spiele, Angebote'], ['epic', 'Epic', 'shops', 'Gratis-Aktionen der Woche'],
+  ['itad', 'IsThereAnyDeal', 'shops', 'Über 30 Shops, Bestpreis-Verlauf'], ['cheapshark', 'CheapShark', 'shops', 'Weitere Shops, Preise ≈ umgerechnet'], ['itch', 'itch.io', 'indie', 'Indie-Spiele, viele gratis'],
+  ['freetogame', 'FreeToGame', 'indie', 'Free-to-Play-Spiele'], ['gamerpower', 'GamerPower', 'indie', 'Gratis-Aktionen aller Shops'], ['github', 'GitHub', 'opensource', 'Open-Source-Spiele']]
+  .map(([key, name, group, desc]) => ({ key, name, group, desc, on: key !== 'itad', needsKey: key === 'itad' }));
 var mockOss = [['0 A.D.', 3200, 'C++', ['strategy']], ['Veloren', 6100, 'Rust', ['rpg', 'openworld', 'multiplayer']], ['SuperTuxKart', 5000, 'C++', ['racing']], ['Mindustry', 23000, 'Java', ['strategy', 'indie']]]
   .map(([title, stars, language, tags], i) => ({ key: 'o' + i, title, images: [], tags: [...tags, 'opensource'], kinds: ['opensource'], meta: { stars, language, license: 'GPL-3.0' }, shops: ['GitHub'], best: { shop: 'GitHub', price: 0, regular: null, cut: 0, url: 'https://github.com', currency: 'EUR' } }));
 var mockShots = Array.from({ length: 5 }, (_, i) => { const svg = (w, h) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${i * 60},60%,35%)"/><stop offset="1" stop-color="hsl(${i * 60 + 40},70%,15%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="55%" font-size="${h / 6}" fill="white" fill-opacity=".4" text-anchor="middle" font-family="sans-serif">Screenshot ${i + 1}</text></svg>`); return { thumb: svg(320, 180), full: svg(1600, 900) }; });

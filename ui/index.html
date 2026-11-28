@@ -71,53 +71,75 @@
       </section>
       <section class="shop" id="shop" hidden>
         <div class="shop-hero">
-          <span class="eyebrow">Preisvergleich &amp; Entdecken</span>
-          <h1>Jedes Spiel. Bester Preis.</h1>
-          <p>Echte Preise von Steam, GOG und Epic – dazu Indie-Perlen von itch.io, Free-to-Play-Spiele, Gratis-Aktionen und Open-Source-Spiele von GitHub.</p>
-          <div class="scope" id="scope">
-            <span class="scope-thumb" id="scope-thumb"></span>
-            <button type="button" data-scope="all" class="on">Alles</button>
-            <button type="button" data-scope="shops">Shops</button>
-            <button type="button" data-scope="indie">Indie &amp; Gratis</button>
-            <button type="button" data-scope="opensource">Open Source</button>
-          </div>
-          <form class="shop-search" id="shop-form">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="shop-q" type="text" placeholder="Spiel suchen – oder einfach Filter wählen" autocomplete="off" spellcheck="false">
-            <button type="button" class="clear-q" id="shop-clear" title="Leeren" hidden><span data-icon="close"></span></button>
-            <button type="submit">Suchen</button>
-          </form>
-          <div class="filters">
-            <div class="chip-row">
-              <button class="chip" data-price="free"><span data-icon="gift"></span>Kostenlos</button>
-              <button class="chip" data-sale><span data-icon="tag"></span>Im Angebot</button>
-              <span class="sep"></span>
-              <button class="chip" data-price="5">bis 5</button>
-              <button class="chip" data-price="10">bis 10</button>
-              <button class="chip" data-price="20">bis 20</button>
-              <button class="chip" data-price="30">bis 30</button>
-              <span class="sep"></span>
-              <button class="chip" data-rating="70"><span data-icon="star2"></span>70 %+</button>
-              <button class="chip" data-rating="80">80 %+</button>
-              <button class="chip" data-rating="90">90 %+</button>
-              <span class="sep"></span>
-              <button class="chip perf-chip" data-perf><span data-icon="cpu"></span>Läuft auf meinem PC</button>
-              <button class="chip genre-chip" id="genre-toggle"><span data-icon="grid"></span><span id="genre-label">Genres</span><span class="caret">▾</span></button>
-              <span class="spacer"></span>
-              <label class="select"><span>Sortieren</span>
-                <select id="f-sort">
-                  <option value="relevance">Relevanz</option>
-                  <option value="price">Preis aufsteigend</option>
-                  <option value="discount">Höchster Rabatt</option>
-                  <option value="rating">Beste Bewertung</option>
-                  <option value="name">Name A–Z</option>
-                </select>
-              </label>
+          <div class="shop-head">
+            <div class="shop-headline">
+              <span class="eyebrow">Preisvergleich &amp; Entdecken</span>
+              <h1>Jedes Spiel. Bester Preis.</h1>
             </div>
-            <div class="chip-row tags" id="tag-row"></div>
+            <form class="shop-search" id="shop-form">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="shop-q" type="text" placeholder="Spiel suchen – oder einfach Filter wählen" autocomplete="off" spellcheck="false">
+              <button type="button" class="clear-q" id="shop-clear" title="Leeren" hidden><span data-icon="close"></span></button>
+              <button type="submit">Suchen</button>
+            </form>
           </div>
-          <div class="sources" id="sources"></div>
+
+          <div class="shop-bar">
+            <div class="scope" id="scope">
+              <span class="scope-thumb" id="scope-thumb"></span>
+              <button type="button" data-scope="all" class="on">Alles</button>
+              <button type="button" data-scope="shops">Shops</button>
+              <button type="button" data-scope="indie">Indie &amp; Gratis</button>
+              <button type="button" data-scope="opensource">Open Source</button>
+            </div>
+            <span class="spacer"></span>
+            <button type="button" class="bar-btn" id="src-btn" aria-haspopup="true"><span data-icon="globe"></span>Quellen <b id="src-count"></b><span class="caret">▾</span></button>
+            <label class="bar-select"><span data-icon="sort"></span>
+              <select id="f-sort" title="Sortieren">
+                <option value="relevance">Relevanz</option>
+                <option value="price">Preis aufsteigend</option>
+                <option value="discount">Höchster Rabatt</option>
+                <option value="rating">Beste Bewertung</option>
+                <option value="name">Name A–Z</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="filter-groups">
+            <div class="fgroup">
+              <span class="flabel">Preis</span>
+              <div class="seg-chips" id="price-seg">
+                <button data-price="any">Alle</button>
+                <button data-price="free">Gratis</button>
+                <button data-price="5">bis 5</button>
+                <button data-price="10">bis 10</button>
+                <button data-price="20">bis 20</button>
+                <button data-price="30">bis 30</button>
+              </div>
+            </div>
+            <div class="fgroup">
+              <span class="flabel">Bewertung</span>
+              <div class="seg-chips" id="rating-seg">
+                <button data-rating="0">Alle</button>
+                <button data-rating="70">70 %+</button>
+                <button data-rating="80">80 %+</button>
+                <button data-rating="90">90 %+</button>
+              </div>
+            </div>
+            <div class="fgroup">
+              <span class="flabel">Extras</span>
+              <div class="chip-row">
+                <button class="chip" data-sale><span data-icon="tag"></span>Im Angebot</button>
+                <button class="chip perf-chip" data-perf><span data-icon="cpu"></span>Läuft auf meinem PC</button>
+                <button class="chip genre-chip" id="genre-toggle"><span data-icon="grid"></span><span id="genre-label">Genres</span><span class="caret">▾</span></button>
+              </div>
+            </div>
+          </div>
+          <div class="chip-row tags" id="tag-row" hidden></div>
+          <div class="shop-foot" id="sources"></div>
         </div>
+
+        <div class="src-pop" id="src-pop" hidden></div>
 
         <section id="free-sec" hidden>
           <div class="section-head"><h2>Gerade gratis</h2><span class="count">Epic, Steam, GOG &amp; mehr</span></div>
@@ -130,7 +152,9 @@
           <div class="spacer"></div>
           <button class="link-btn" id="f-reset" hidden>Filter zurücksetzen</button>
         </div>
+        <div class="active-filters" id="active-filters" hidden></div>
         <div class="deal-grid" id="deal-grid"></div>
+        <div id="deal-groups"></div>
         <div class="empty" id="shop-empty" hidden>
           <div class="empty-ico" data-icon="tag"></div>
           <h3 id="shop-empty-title"></h3>

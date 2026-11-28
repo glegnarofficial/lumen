@@ -878,6 +878,22 @@ def public(e):
     }
 
 
+# Quellen, die der Nutzer im Shop einzeln an- und ausschalten kann
+SOURCE_INFO = [
+    # key, Name in den Ergebnissen, Gruppe, Beschreibung
+    ("steam", "Steam", "shops", "Preise, Angebote, Bewertungen"),
+    ("gog", "GOG", "shops", "DRM-freie Spiele, Angebote"),
+    ("epic", "Epic", "shops", "Gratis-Aktionen der Woche"),
+    ("itad", "IsThereAnyDeal", "shops", "Über 30 Shops, Bestpreis-Verlauf"),
+    ("cheapshark", "CheapShark", "shops", "Weitere Shops, Preise ≈ umgerechnet"),
+    ("itch", "itch.io", "indie", "Indie-Spiele, viele gratis"),
+    ("freetogame", "FreeToGame", "indie", "Free-to-Play-Spiele"),
+    ("gamerpower", "GamerPower", "indie", "Gratis-Aktionen aller Shops"),
+    ("github", "GitHub", "opensource", "Open-Source-Spiele"),
+]
+SOURCE_KEY = {name: key for key, name, _, _ in SOURCE_INFO}
+
+
 class Deals:
     def __init__(self, settings_getter):
         self._settings = settings_getter
@@ -912,9 +928,30 @@ class Deals:
     def clear_cache(self):
         self._cache.clear()
 
+    @property
+    def disabled(self) -> set:
+        off = set(self._settings().get("sources_off") or [])
+        if not self.use_cheapshark:
+            off.add("cheapshark")
+        if not self.key:
+            off.add("itad")
+        return off
+
+    def enabled(self, key) -> bool:
+        return key not in self.disabled
+
     def sources(self):
-        return {"steam": True, "gog": True, "epic": True, "itad": bool(self.key), "cheapshark": bool(self.use_cheapshark),
-                "itch": True, "freetogame": True, "gamerpower": True, "github": True}
+        off = self.disabled
+        return {key: key not in off for key, *_ in SOURCE_INFO}
+
+    def source_list(self):
+        off = set(self._settings().get("sources_off") or [])
+        if not self.use_cheapshark:
+            off.add("cheapshark")
+        return [{"key": key, "name": name, "group": group, "desc": desc,
+                 "on": key not in off and (key != "itad" or bool(self.key)),
+                 "needsKey": key == "itad" and not self.key}
+                for key, name, group, desc in SOURCE_INFO]
 
     def _cached(self, key, fn):
         hit = self._cache.get(key)
@@ -934,7 +971,9 @@ class Deals:
                     e["free"] = e.get("free") or old.get("free")
                 self._index[e["key"]] = e
 
-    def _run(self, tasks: dict):
+    def _run(self, tasks: dict, keep=()):
+        off = self.disabled
+        tasks = {n: fn for n, fn in tasks.items() if n in keep or SOURCE_KEY.get(n, n) not in off}
         futures = {name: self._pool.submit(fn) for name, fn in tasks.items()}
         results, status = {}, []
         for name, fut in futures.items():
@@ -968,7 +1007,7 @@ class Deals:
 
     def search(self, raw_filters):
         f = self.normalize_filters(raw_filters)
-        ck = json.dumps([f, self.country, bool(self.key)], sort_keys=True)
+        ck = json.dumps([f, self.country, bool(self.key), sorted(self.disabled)], sort_keys=True)
         return self._cached("s:" + ck, lambda: self._search(f))
 
     def _search(self, f):
@@ -1019,12 +1058,12 @@ class Deals:
                 "Epic": lambda: epic_free(self.country, self.lang, self.currency),
                 "GamerPower": lambda: gamerpower_free(self.currency),
             })
-            entries = merge([results["Epic"], results["GamerPower"]])
+            entries = merge([results.get("Epic", []), results.get("GamerPower", [])])
             self._remember(entries)
             entries = [e for e in entries if e.get("free")]
             entries.sort(key=lambda e: (e["free"]["status"] != "now", "store" not in e["kinds"] and "epic" not in e["ids"], e["title"]))
             return {"results": [public(e) for e in entries[:30]], "currency": self.currency, "sources": status}
-        return self._cached(f"free:{self.country}", load)
+        return self._cached(f"free:{self.country}:{sorted(self.disabled)}", load)
 
     # ------------------------------------------------------------------ Details
     def game(self, key):
@@ -1032,7 +1071,7 @@ class Deals:
             e = self._index.get(key)
         if not e:
             raise DealError("Spiel nicht mehr im Speicher – bitte erneut suchen.")
-        return self._cached(f"g:{self.country}:{bool(self.key)}:{self.use_cheapshark}:{key}", lambda: self._game(e))
+        return self._cached(f"g:{self.country}:{sorted(self.disabled)}:{key}", lambda: self._game(e))
 
     def _game(self, e):
         country, cur = self.country, self.currency
@@ -1044,11 +1083,14 @@ class Deals:
             tasks["IsThereAnyDeal"] = lambda: itad_prices(self.key, e["ids"].get("itad"), e["title"], country)
         if self.use_cheapshark and store_like:
             tasks["CheapShark"] = lambda: cheapshark_offers(e["title"], cur)
-        results, status = self._run(tasks)
+        results, status = self._run(tasks, keep=("Steam",))  # Steam-Infos (Beschreibung, Bewertung) immer
+        steam_on = self.enabled("steam")
+        status = [s for s in status if s["name"] != "Steam" or steam_on]
 
-        offers = list(e["offers"])
+        off = self.disabled
+        offers = [o for o in e["offers"] if o.get("source") not in off]
         details = results.get("Steam") or {}
-        if isinstance(details, dict) and details.get("offer"):
+        if isinstance(details, dict) and details.get("offer") and steam_on:
             offers = [details["offer"]] + [o for o in offers if shop_key(o["shop"]) != "steam"]
         history_low, slug = None, e["ids"].get("itad_slug")
         itad = results.get("IsThereAnyDeal")

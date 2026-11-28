@@ -72,6 +72,23 @@ check("Steam-Name-Suche (live)", lambda: artwork.find_steam_appid("Hollow Knight
 check("Wunschliste Steam (live)", lambda: len(deals.steam_items(["620", "1091500"])))
 check("Gesamtsuche (live)", lambda: (lambda r: [(s["name"], s["ok"], s.get("count"), s.get("error")) for s in r["sources"]])(deals.Deals(lambda: {"country": "DE"}).search({"query": "hades"})))
 
+
+def _src_toggle():
+    st = {"country": "DE", "sources_off": ["steam", "itch"]}
+    d = deals.Deals(lambda: st)
+    names = {x["name"] for x in d.search({"query": "hades"})["sources"]}
+    assert "Steam" not in names and "itch.io" not in names and "GOG" in names, names
+    st["sources_off"] = ["epic", "gamerpower"]
+    free = d.free()
+    assert not free["sources"], free["sources"]
+    g = d.search({"query": "portal 2"})["results"][0]
+    det = d.game(g["key"])
+    assert all(o.get("source") != "epic" for o in det["offers"])
+    return sorted(names), len(free["results"])
+
+
+check("Quellen an/aus (live)", _src_toggle)
+
 # ---- Diagnose: Rohdaten einzelner Endpunkte
 import urllib.request  # noqa: E402
 

@@ -1,5 +1,12 @@
 # Was ist neu in Lumen
 
+## 2.8.0
+- Shop neu aufgeräumt: Suche oben, darunter klare Leiste mit Bereich, Quellen und Sortierung
+- Filter in Gruppen: Preis, Bewertung und Extras – auf einen Blick, was aktiv ist
+- Quellen einzeln an- und ausschalten (Knopf „Quellen“): Steam, GOG, Epic, IsThereAnyDeal, CheapShark, itch.io, FreeToGame, GamerPower, GitHub – mit Status und Trefferzahl
+- Aktive Filter erscheinen als Chips über den Ergebnissen und lassen sich einzeln mit × entfernen
+- Suchergebnisse sind nach „In Shops“, „Indie & Free-to-Play“ und „Open Source“ gegliedert
+
 ## 2.7.0
 - Richtiger Windows-Installer: Lumen-Setup.exe herunterladen, doppelklicken, fertig – ohne Python und ohne Admin-Rechte
 - Startmenü- und Desktop-Verknüpfung, Eintrag unter „Apps“ zum sauberen Deinstallieren
