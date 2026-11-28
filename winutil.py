@@ -148,8 +148,8 @@ def set_autostart(enabled: bool) -> bool:
     if not IS_WIN:
         return False
     import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+    try:  # CreateKeyEx legt den Schlüssel an, falls er (z. B. bei neuen Windows-Konten) noch fehlt
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
             if enabled:
                 winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, _autostart_command())
             else:

@@ -14,8 +14,8 @@ results = []
 
 
 def note(title, msg, level="notice"):
-    msg = str(msg).replace("\n", " | ")[:900]
-    print(f"::{level} title={title}::{msg}", flush=True)
+    msg = str(msg).replace("\n", " | ")[:700]
+    print(f"{level.upper()}: {title}: {msg}", flush=True)
     results.append((level, title, msg))
 
 
@@ -93,4 +93,9 @@ def autostart_diag():
 check("Diag Autostart", autostart_diag)
 
 errors = [r for r in results if r[0] == "error"]
+# GitHub zeigt pro Schritt nur 10 Hinweise -> alles in einem Bericht zusammenfassen
+report = " ##### ".join(f"[{'FEHLER' if lvl == 'error' else 'OK'}] {t}: {m}" for lvl, t, m in results)
+print(f"::notice title=Selbsttest-Bericht ({len(results) - len(errors)}/{len(results)} OK)::{report[:60000]}", flush=True)
+for lvl, t, m in errors[:8]:
+    print(f"::error title={t}::{m}", flush=True)
 print(json.dumps({"errors": len(errors), "total": len(results)}))
