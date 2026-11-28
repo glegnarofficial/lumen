@@ -1,5 +1,9 @@
 # Was ist neu in Lumen
 
+## 2.1.1
+- Aufgeräumter Preisvergleich: Genres hinter einem eigenen Knopf
+- Seitenleiste: Aktionen unten als kompakte Symbolleiste, Navigation scrollt bei vielen Sammlungen
+
 ## 2.1.0
 - Neuigkeiten und Patchnotes zu deinen Steam-Spielen in der Detailansicht
 - Meldung, wenn es neue Gratis-Spiele gibt (Epic, Steam, GOG & Co.)

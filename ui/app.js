@@ -233,7 +233,8 @@ function movePill() {
   const pill = $('#nav-pill');
   const on = $('.nav-item.on');
   if (!on) { pill.style.opacity = 0; return; }
-  const top = on.getBoundingClientRect().top - $('.sidebar').getBoundingClientRect().top + $('.sidebar').scrollTop;
+  const box = $('#nav-scroll');
+  const top = on.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
   pill.style.opacity = 1;
   pill.style.height = on.offsetHeight + 'px';
   pill.style.transform = `translateY(${top}px)`;
@@ -918,6 +919,11 @@ function renderFilters() {
   $('.chip[data-sale]').classList.toggle('on', shop.f.sale);
   document.querySelectorAll('.chip[data-rating]').forEach((c) => c.classList.toggle('on', shop.f.rating === +c.dataset.rating));
   $('.chip[data-perf]').classList.toggle('on', shop.perfFilter);
+  const tagsOpen = loadPref('tagsOpen', false) || shop.f.tags.length > 0;
+  $('#tag-row').hidden = !tagsOpen;
+  $('#genre-toggle').classList.toggle('open', tagsOpen);
+  $('#genre-toggle').classList.toggle('on', shop.f.tags.length > 0);
+  $('#genre-label').textContent = shop.f.tags.length ? `Genres (${shop.f.tags.length})` : 'Genres';
   $('#tag-row').innerHTML = shop.tags.map((t) => `<button class="chip ${shop.f.tags.includes(t.key) ? 'on' : ''}" data-tag="${t.key}">${esc(t.label)}</button>`).join('');
   $('#f-sort').value = shop.f.sort;
   document.querySelectorAll('#scope [data-scope]').forEach((b) => b.classList.toggle('on', b.dataset.scope === shop.f.scope));
@@ -1135,6 +1141,11 @@ function bindShopEvents() {
     shop.f.tags = shop.f.tags.includes(t) ? shop.f.tags.filter((x) => x !== t) : [...shop.f.tags, t];
     runSearch();
   });
+  $('#genre-toggle').onclick = () => {
+    const open = $('#tag-row').hidden;
+    savePref('tagsOpen', open);
+    renderFilters();
+  };
   $('#f-sort').onchange = (e) => { shop.f.sort = e.target.value; runSearch(); };
   $('#f-reset').onclick = () => { shop.f = { query: '', price: 'any', sale: false, tags: [], sort: 'relevance', scope: 'all', rating: 0 }; shop.perfFilter = false; q.value = ''; runSearch(); };
   document.querySelectorAll('.chip[data-rating]').forEach((c) => (c.onclick = () => {

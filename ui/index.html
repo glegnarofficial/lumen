@@ -10,13 +10,15 @@
   <div class="app">
     <aside class="sidebar">
       <div class="brand"><span class="logo"></span><span class="label">Lumen</span></div>
-      <div class="nav-pill" id="nav-pill"></div>
-      <nav id="nav"></nav>
+      <div class="nav-scroll" id="nav-scroll">
+        <div class="nav-pill" id="nav-pill"></div>
+        <nav id="nav"></nav>
+      </div>
       <div class="sidebar-foot">
-        <button class="side-action" id="btn-add"><span class="ico" data-icon="plus"></span><span class="label">Spiel hinzufügen</span></button>
-        <button class="side-action" id="btn-rescan"><span class="ico" data-icon="refresh"></span><span class="label">Neu scannen</span></button>
-        <button class="side-action" id="btn-update"><span class="ico" data-icon="download"></span><span class="label">Updates</span><span class="upd-dot" id="upd-dot" hidden></span></button>
-        <button class="side-action" id="btn-settings"><span class="ico" data-icon="gear"></span><span class="label">Einstellungen</span></button>
+        <button class="side-action" id="btn-add" title="Spiel hinzufügen"><span class="ico" data-icon="plus"></span><span class="label">Spiel hinzufügen</span></button>
+        <button class="side-action" id="btn-rescan" title="Neu scannen (F5)"><span class="ico" data-icon="refresh"></span><span class="label">Neu scannen</span></button>
+        <button class="side-action" id="btn-update" title="Updates"><span class="ico" data-icon="download"></span><span class="label">Updates</span><span class="upd-dot" id="upd-dot" hidden></span></button>
+        <button class="side-action" id="btn-settings" title="Einstellungen (Strg ,)"><span class="ico" data-icon="gear"></span><span class="label">Einstellungen</span></button>
       </div>
     </aside>
 
@@ -92,6 +94,7 @@
               <button class="chip" data-rating="90">90 %+</button>
               <span class="sep"></span>
               <button class="chip perf-chip" data-perf><span data-icon="cpu"></span>Läuft auf meinem PC</button>
+              <button class="chip genre-chip" id="genre-toggle"><span data-icon="grid"></span><span id="genre-label">Genres</span><span class="caret">▾</span></button>
               <span class="spacer"></span>
               <label class="select"><span>Sortieren</span>
                 <select id="f-sort">
@@ -109,7 +112,7 @@
         </div>
 
         <section id="free-sec" hidden>
-          <div class="section-head"><h2>Gerade gratis</h2><span class="count">bei Epic Games</span></div>
+          <div class="section-head"><h2>Gerade gratis</h2><span class="count">Epic, Steam, GOG &amp; mehr</span></div>
           <div class="free-row" id="free-row"></div>
         </section>
 
