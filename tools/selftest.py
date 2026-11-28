@@ -106,6 +106,27 @@ def _owned_live():
 check("Steam-Besitz (live, öffentliches Profil)", _owned_live)
 
 
+def _owned_diag():
+    import owned
+    res = {}
+    for prof in ("robinwalker", "76561197960287930"):
+        try:
+            acc = owned.resolve_steam_id(prof)
+            raw = owned._get(f"https://steamcommunity.com/profiles/{acc['id64']}/games/?tab=all&xml=1")
+            res[prof] = {"xml": "<gamesList>" in raw, "login": "Sign In" in raw[:3000] or "login" in raw[:3000].lower(),
+                         "anfang": raw[:80].replace("\n", " ")}
+            try:
+                res[prof]["spiele"] = len(owned.steam_owned_public(acc["id64"]))
+            except owned.OwnedError as exc:
+                res[prof]["fehler"] = str(exc)[:40]
+        except Exception as exc:  # noqa: BLE001
+            res[prof] = str(exc)[:80]
+    return res
+
+
+check("Diag Steam-Spielelisten", _owned_diag)
+
+
 def _plugins_live():
     import shutil
     import subprocess
