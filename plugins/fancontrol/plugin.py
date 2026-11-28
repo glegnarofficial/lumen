@@ -105,9 +105,9 @@ class FanPlugin:
         if d and d.is_dir():
             for f in sorted(d.glob("*.json"), key=lambda p: p.name.lower()):
                 low = f.name.lower()
-                if low.startswith(("cache", "userconfig", "~")) or "backup" in low:
+                if low.startswith(("cache", "~")) or "backup" in low:
                     continue
-                out[str(f)] = f.stem
+                out[str(f)] = "Standard (deine aktuelle Konfiguration)" if low == "userconfig.json" else f.stem
         for extra in (self.ctx.get("normal"), self.ctx.get("game")):
             if extra and Path(extra).is_file():
                 out.setdefault(extra, Path(extra).stem)
@@ -283,6 +283,12 @@ class FanPlugin:
 
         cfgs = self.configs()
         options = [{"value": "", "label": "– nicht umschalten –"}] + [{"value": k, "label": v} for k, v in cfgs.items()]
+        if len(cfgs) == 1:
+            blocks.append({"type": "notice", "tone": "info", "title": "Du hast erst eine Konfiguration",
+                           "text": "Für das automatische Umschalten brauchst du in Fan Control ein zweites Profil: Lüfterkurven fürs Spielen "
+                                   "einstellen und über das Menü (☰) → „Konfiguration speichern unter …“ z. B. als „Spielen“ speichern. "
+                                   "Danach unten „Profil beim Spielen“ wählen. Alternativ ohne zweites Profil: „Erweitert → Sensor-Datei“.",
+                           "actions": [{"label": "Fan Control öffnen", "action": "open_fc", "icon": "external", "primary": True}]})
         if not cfgs:
             blocks.append({"type": "notice", "tone": "info", "title": "Noch keine Profile",
                            "text": "Lege in Fan Control zwei Konfigurationen an (Menü → Konfiguration speichern unter …), z. B. „Leise“ und „Spielen“. "

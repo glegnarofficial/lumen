@@ -3,7 +3,7 @@
     {
       "id": "fancontrol",
       "name": "Lüftersteuerung",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "Lumen",
       "icon": "fan",
       "color": "#5ad1ff",

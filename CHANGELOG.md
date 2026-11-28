@@ -1,5 +1,8 @@
 # Was ist neu in Lumen
 
+## 2.12.2
+- Lüftersteuerung: Die Standard-Konfiguration von Fan Control wird jetzt als Profil angezeigt, mit Hinweis, wie du ein zweites Profil fürs Spielen anlegst
+
 ## 2.12.1
 - Gekaufte Steam-Spiele erscheinen jetzt automatisch – Lumen liest dafür die Bibliothek des Steam-Clients auf deinem PC (Steam gibt Spielelisten ohne Schlüssel nicht mehr heraus)
 - Optional: Steam-Profil und kostenloser API-Schlüssel für eine immer vollständige Liste
