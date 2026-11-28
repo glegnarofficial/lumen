@@ -702,10 +702,15 @@ class Api:
         try:
             info = updater.check_github(repo)
         except updater.UpdateError as exc:
-            return {"ok": False, "error": str(exc)}
+            try:
+                url = updater.zip_url(repo)
+            except updater.UpdateError:
+                url = None
+            return {"ok": False, "error": str(exc), "browserUrl": url}
         self._remote_update = info
         newer = updater.parse_version(info["version"]) > updater.parse_version(VERSION)
-        return {"ok": True, "version": info["version"], "current": VERSION, "newer": newer, "notes": info["notes"]}
+        return {"ok": True, "version": info["version"], "current": VERSION, "newer": newer, "notes": info["notes"],
+                "browserUrl": info.get("browser_url")}
 
     def update_download(self):
         if not self._remote_update:
@@ -713,9 +718,9 @@ class Api:
         try:
             return self._prepare(updater.download(self._remote_update["url"]))
         except updater.UpdateError as exc:
-            return {"ok": False, "error": str(exc)}
-        except Exception:
-            return {"ok": False, "error": "Download fehlgeschlagen. Bist du online?"}
+            return {"ok": False, "error": str(exc), "browserUrl": self._remote_update.get("browser_url")}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"Download fehlgeschlagen ({exc})", "browserUrl": self._remote_update.get("browser_url")}
 
     def update_install(self):
         if not self._pending_update:

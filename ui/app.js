@@ -1230,9 +1230,16 @@ function showRemote(r) {
   $('#upd-get').onclick = async (e) => {
     e.currentTarget.disabled = true; e.currentTarget.textContent = 'Lade herunter …';
     const res = await api('update_download');
-    if (!res.ok) { updStatus(esc(res.error), 'bad'); return; }
+    if (!res.ok) { showUpdateError(res); return; }
     installUpdate();
   };
+}
+
+function showUpdateError(r) {
+  updStatus(`<div>${esc(r.error)}</div>
+    ${r.browserUrl ? `<div class="notes">Kein Problem: Lade das Update über deinen Browser herunter und installiere es dann mit „Update aus ZIP installieren …“.</div>
+    <button type="button" class="btn-primary" id="upd-browser"><span data-icon="globe"></span>Update im Browser herunterladen</button>` : ''}`, 'bad');
+  $('#upd-browser')?.addEventListener('click', () => api('open_url', r.browserUrl));
 }
 
 async function installUpdate() {
@@ -1270,7 +1277,7 @@ function bindUpdateEvents() {
     updStatus('<div class="loading-row" style="padding:10px"><div class="spinner"></div>Suche nach Updates …</div>');
     const r = await api('update_check');
     btn.disabled = false;
-    if (!r.ok) { updStatus(esc(r.error), 'bad'); return; }
+    if (!r.ok) { showUpdateError(r); return; }
     upd.remote = r;
     $('#upd-dot').hidden = !r.newer;
     showRemote(r);

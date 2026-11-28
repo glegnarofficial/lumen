@@ -15,6 +15,8 @@ import re
 import urllib.parse
 import urllib.request
 from difflib import SequenceMatcher
+
+import net
 from pathlib import Path
 
 _HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lumen/1.0", "Accept": "application/json"}
@@ -24,7 +26,7 @@ SGDB = "https://www.steamgriddb.com/api/v2"
 
 def _get_json(url: str, timeout: float = 10, headers=None):
     req = urllib.request.Request(url, headers={**_HEADERS, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with net.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "ignore"))
 
 

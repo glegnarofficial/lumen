@@ -21,6 +21,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 
+import net
+
 _HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36",
     "Accept": "application/json, text/html;q=0.9, */*;q=0.8",
@@ -71,7 +73,7 @@ def _request(url: str, body=None, timeout: float = 12, as_text: bool = False):
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method="POST" if body is not None else "GET")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with net.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", "ignore")
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):

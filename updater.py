@@ -22,6 +22,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import net
 from version import VERSION
 
 APP_DIR = Path(__file__).resolve().parent
@@ -42,9 +43,10 @@ def parse_version(v: str):
     return tuple(int(n) for n in nums[:3]) + (0,) * (3 - len(nums[:3]))
 
 
-def _get(url, timeout=20):
-    req = urllib.request.Request(url, headers=_HEADERS)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+def _get(url, timeout=20, api=False):
+    headers = dict(_HEADERS) if api else {"User-Agent": _HEADERS["User-Agent"]}
+    req = urllib.request.Request(url, headers=headers)
+    with net.urlopen(req, timeout=timeout) as resp:
         return resp.read()
 
 
@@ -156,42 +158,64 @@ def restart():
 
 
 # ------------------------------------------------------------------ GitHub
-def check_github(repo: str) -> dict:
-    """repo = 'nutzer/lumen'. Prüft zuerst Releases, sonst den main-Branch."""
+def normalize_repo(repo: str) -> str:
     repo = (repo or "").strip().strip("/")
-    repo = re.sub(r"^https?://github\.com/", "", repo)
+    repo = re.sub(r"^(https?://)?(www\.)?github\.com/", "", repo)
+    repo = re.sub(r"\.git$", "", repo)
+    repo = "/".join(repo.split("/")[:2])
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         raise UpdateError("Bitte das GitHub-Repo im Format nutzer/repo angeben.")
-    try:
-        rel = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest"))
+    return repo
+
+
+def zip_url(repo: str, branch: str = "main") -> str:
+    return f"https://codeload.github.com/{normalize_repo(repo)}/zip/refs/heads/{branch}"
+
+
+def check_github(repo: str) -> dict:
+    """repo = 'nutzer/lumen'. Liest version.py direkt aus dem main-Branch (mehrere Adressen),
+    erst danach die GitHub-API (Releases)."""
+    repo = normalize_repo(repo)
+    errors = []
+    for branch in ("main", "master"):
+        for url in (f"https://raw.githubusercontent.com/{repo}/{branch}/version.py",
+                    f"https://github.com/{repo}/raw/{branch}/version.py"):
+            try:
+                text = _get(url).decode("utf-8", "ignore")
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    break  # Branch gibt es nicht -> nächster Branch
+                errors.append(net.describe(exc))
+                continue
+            except Exception as exc:  # noqa: BLE001
+                errors.append(net.describe(exc))
+                continue
+            m = re.search(r'VERSION\s*=\s*["\']([^"\']+)', text)
+            if not m:
+                break
+            return {"version": m.group(1), "url": zip_url(repo, branch), "notes": "", "current": VERSION,
+                    "browser_url": zip_url(repo, branch)}
+    try:  # Rückfall: Releases über die API
+        rel = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest", api=True))
         asset = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")), None)
-        return {
-            "version": (rel.get("tag_name") or "").lstrip("vV"),
-            "url": asset["browser_download_url"] if asset else rel.get("zipball_url"),
-            "notes": (rel.get("body") or "").strip()[:1500],
-            "current": VERSION,
-        }
+        url = asset["browser_download_url"] if asset else rel.get("zipball_url")
+        return {"version": (rel.get("tag_name") or "").lstrip("vV"), "url": url,
+                "notes": (rel.get("body") or "").strip()[:1500], "current": VERSION, "browser_url": url}
     except urllib.error.HTTPError as exc:
         if exc.code != 404:
-            raise UpdateError(f"GitHub antwortet mit Fehler {exc.code}.") from exc
-    except UpdateError:
-        raise
-    except Exception as exc:
-        raise UpdateError("GitHub ist nicht erreichbar.") from exc
-    for branch in ("main", "master"):
-        try:
-            text = _get(f"https://raw.githubusercontent.com/{repo}/{branch}/version.py").decode("utf-8", "ignore")
-        except Exception:
-            continue
-        m = re.search(r'VERSION\s*=\s*["\']([^"\']+)', text)
-        return {"version": m.group(1) if m else "0.0.0",
-                "url": f"https://codeload.github.com/{repo}/zip/refs/heads/{branch}",
-                "notes": "", "current": VERSION}
-    raise UpdateError("Im Repo wurde weder ein Release noch eine version.py gefunden.")
+            errors.append(net.describe(exc))
+    except Exception as exc:  # noqa: BLE001
+        errors.append(net.describe(exc))
+    if errors:
+        raise UpdateError("GitHub ist nicht erreichbar: " + errors[0])
+    raise UpdateError("Im Repo wurde keine version.py gefunden.")
 
 
 def download(url: str) -> str:
-    data = _get(url, timeout=120)
+    try:
+        data = _get(url, timeout=180)
+    except Exception as exc:  # noqa: BLE001
+        raise UpdateError("Download fehlgeschlagen: " + net.describe(exc)) from exc
     fd, path = tempfile.mkstemp(prefix="lumen_dl_", suffix=".zip")
     with os.fdopen(fd, "wb") as fh:
         fh.write(data)
