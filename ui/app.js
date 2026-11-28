@@ -10,6 +10,9 @@ const SOURCES = {
 };
 
 const ICONS = {
+  dice: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.8" cy="8.8" r="1.1" fill="currentColor"/><circle cx="15.2" cy="15.2" r="1.1" fill="currentColor"/><circle cx="15.2" cy="8.8" r="1.1" fill="currentColor"/><circle cx="8.8" cy="15.2" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/></svg>',
+  keyboard: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>',
   grid: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg>',
@@ -45,6 +48,15 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 const byName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true });
+
+function goView(view) {
+  if (state.view === view) return;
+  state.view = view;
+  $('#content').scrollTo({ top: 0, behavior: 'instant' });
+  viewTransition();
+  render();
+  animateNext = false;
+}
 
 function hydrateIcons(root = document) {
   root.querySelectorAll('[data-icon]').forEach((el) => {
@@ -93,13 +105,19 @@ function pop(el) {
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
 
+/* ======================================================================= Kleine Einstellungen im Browser-Speicher */
+function loadPref(k, d) { try { const v = localStorage.getItem('lumen.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }
+function savePref(k, v) { try { localStorage.setItem('lumen.' + k, JSON.stringify(v)); } catch { /* egal */ } }
+const fmtHours = (min) => !min ? '' : min < 60 ? `${min} Min.` : `${(min / 60).toFixed(min < 600 ? 1 : 0).replace('.', ',')} Std.`;
+const fmtSize = (b) => !b ? '' : b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.round(b / 1e6)} MB`;
+
 /* ======================================================================= Backend-Brücke */
 let backend = null;
 let booted = false;
 const api = (name, ...args) => (backend ? backend[name](...args) : Mock[name](...args));
 
 /* ======================================================================= Zustand */
-const state = { games: [], view: 'all', query: '', sort: 'name', detail: null,
+const state = { games: [], view: 'home', query: '', sort: loadPref('libSort', 'name'), detail: null,
   shop: { mode: 'top', query: '', data: null, loading: false, error: null, loaded: false }, settings: null };
 const wish = { keys: new Set(), items: [], loaded: false, checking: false };
 const findGame = (id) => state.games.find((g) => g.id === id);
@@ -161,8 +179,14 @@ function visibleGames() {
   if (SOURCES[state.view]) list = list.filter((g) => g.source === state.view);
   const q = norm(state.query);
   if (q) list = list.filter((g) => norm(g.name).includes(q) || norm(SOURCES[g.source]?.label).startsWith(q));
-  const sortRecent = state.view === 'recent' || state.sort === 'recent';
-  return list.sort(sortRecent ? (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || byName(a, b) : byName);
+  const sort = state.view === 'recent' ? 'recent' : state.sort;
+  const cmp = {
+    recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || byName(a, b),
+    playtime: (a, b) => (b.playtime || 0) - (a.playtime || 0) || byName(a, b),
+    size: (a, b) => (b.size || 0) - (a.size || 0) || byName(a, b),
+    added: (a, b) => (b.added || 0) - (a.added || 0) || byName(a, b),
+  }[sort] || byName;
+  return list.sort(cmp);
 }
 
 /* ======================================================================= Rendering */
@@ -174,7 +198,8 @@ function renderNav() {
     <button class="nav-item ${state.view === id ? 'on' : ''}" data-view="${id}" title="${esc(label)}">
       ${lead}<span class="label">${esc(label)}</span><span class="n">${n}</span>
     </button>`;
-  let html = `<div class="nav-group"><div class="nav-label">Bibliothek</div>
+  let html = `<div class="nav-group">${item('home', 'Start', icon('home'), '')}</div>
+  <div class="nav-group"><div class="nav-label">Bibliothek</div>
     ${item('all', 'Alle Spiele', icon('grid'), vis.length)}
     ${item('favorites', 'Favoriten', icon('star'), vis.filter((g) => g.favorite).length)}
     ${item('recent', 'Zuletzt gespielt', icon('clock'), vis.filter((g) => g.lastPlayed).length)}
@@ -215,7 +240,9 @@ function cardEl(g) {
   art.insertAdjacentHTML('beforeend', `<span class="fab" data-play="${esc(g.id)}" title="Spielen">${icon('play')}</span>`);
   el.appendChild(art);
   if (g.appid) el.dataset.app = g.appid;
-  el.insertAdjacentHTML('beforeend', `<div class="meta"><span class="t">${esc(g.name)}</span><span class="s" style="--c:${src.color}">${esc(src.label)}${g.appid ? perfPill(perfCache[g.appid]) : ''}</span></div>`);
+  const pt = fmtHours(g.playtime);
+  if (g.appid && perfCache[g.appid]) art.insertAdjacentHTML('beforeend', perfPill(perfCache[g.appid]));
+  el.insertAdjacentHTML('beforeend', `<div class="meta"><span class="t">${esc(g.name)}</span><span class="s" style="--c:${src.color}">${esc(src.label)}${pt ? `<span class="pt">${pt}</span>` : ''}</span></div>`);
   return el;
 }
 
@@ -237,42 +264,91 @@ function wideEl(g) {
   return el;
 }
 
+const VIEWS_SECTIONS = ['home', 'library', 'shop', 'wishlist'];
+
 function render() {
   renderNav();
-  const inShop = state.view === 'shop';
-  const inWish = state.view === 'wishlist';
-  $('#shop').hidden = !inShop;
-  $('#wishlist').hidden = !inWish;
-  $('#library').hidden = inShop || inWish;
-  $('.titlebar .search').style.visibility = inShop || inWish ? 'hidden' : '';
-  if (inShop) { $('#continue').hidden = true; renderShop(); return; }
-  if (inWish) { $('#continue').hidden = true; renderWishlist(); return; }
+  const section = state.view === 'home' ? 'home' : state.view === 'shop' ? 'shop' : state.view === 'wishlist' ? 'wishlist' : 'library';
+  VIEWS_SECTIONS.forEach((id) => { $('#' + id).hidden = id !== section; });
+  $('.topbar .search').style.visibility = section === 'shop' || section === 'wishlist' ? 'hidden' : '';
+  if (section === 'home') { renderHome(); return; }
+  if (section === 'shop') { renderShop(); return; }
+  if (section === 'wishlist') { renderWishlist(); return; }
   const list = visibleGames();
 
-  const recent = state.games.filter((g) => g.lastPlayed && !g.hidden).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 4);
-  const showContinue = state.view === 'all' && !state.query && recent.length > 0;
-  $('#continue').hidden = !showContinue;
-  if (showContinue) fillGrid($('#continue-row'), recent.map(wideEl));
-
   $('#grid-title').textContent = state.query ? `Ergebnisse für „${state.query}“` : (VIEW_TITLES[state.view] || SOURCES[state.view]?.label || '');
-  $('#grid-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}` : '';
-  $('#sort').hidden = state.view === 'recent';
-  $('#sort').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.sort === state.sort));
+  const total = list.reduce((a, g) => a + (g.playtime || 0), 0);
+  $('#grid-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}${total >= 60 ? ` · ${fmtHours(total)} gespielt` : ''}` : '';
+  $('#lib-sort').closest('.select').hidden = state.view === 'recent';
+  $('#lib-sort').value = state.sort;
   fillGrid($('#grid'), list.map(cardEl));
   observePerf($('#grid'));
 
   const empty = $('#empty');
   empty.hidden = list.length > 0;
+  empty.querySelector('.btn-primary')?.remove();
   if (!list.length) {
-    if (state.query) { $('#empty-title').textContent = 'Keine Treffer'; $('#empty-text').textContent = 'Kein Spiel passt zu deiner Suche. Probier einen anderen Begriff.'; }
+    if (state.query) {
+      $('#empty-title').textContent = 'Nicht in deiner Bibliothek';
+      $('#empty-text').textContent = `„${state.query}“ hast du noch nicht. Soll Lumen es im Preisvergleich suchen?`;
+      const btn = document.createElement('button');
+      btn.className = 'btn-primary';
+      btn.textContent = `„${state.query}“ im Preisvergleich suchen`;
+      btn.onclick = () => { const q = state.query; $('#search').value = ''; state.query = ''; goShop(q); };
+      empty.appendChild(btn);
+    }
     else if (!state.games.length) { $('#empty-title').textContent = 'Noch keine Spiele gefunden'; $('#empty-text').textContent = 'Lumen sucht automatisch nach Steam-, Epic-, GOG- und Ubisoft-Spielen. Über „Spiel hinzufügen“ kannst du jede beliebige .exe ergänzen.'; }
     else if (state.view === 'favorites') { $('#empty-title').textContent = 'Noch keine Favoriten'; $('#empty-text').textContent = 'Öffne ein Spiel und tippe auf den Stern, damit es hier landet.'; }
     else { $('#empty-title').textContent = 'Hier ist noch nichts'; $('#empty-text').textContent = 'Starte ein Spiel, dann taucht es hier auf.'; }
   }
 }
 
+/* ======================================================================= Startseite */
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
+}
+
+function renderHome() {
+  const vis = state.games.filter((g) => !g.hidden);
+  const total = vis.reduce((a, g) => a + (g.playtime || 0), 0);
+  const hits = wish.items.filter((w) => w.hit).length;
+  $('#home-greet').textContent = greeting();
+  const recentOne = vis.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
+  $('#home-title').textContent = recentOne ? `Weiter mit ${recentOne.name}?` : 'Was spielst du heute?';
+  $('#home-stats').innerHTML = `
+    <div class="stat"><b>${vis.length}</b><span>Spiele</span></div>
+    <div class="stat"><b>${total ? fmtHours(total) : '–'}</b><span>Spielzeit gesamt</span></div>
+    <div class="stat"><b>${vis.filter((g) => g.favorite).length}</b><span>Favoriten</span></div>
+    <div class="stat ${hits ? 'hit' : ''}"><b>${hits}</b><span>Wunschpreise erreicht</span></div>`;
+
+  const recent = vis.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 4);
+  $('#home-continue').hidden = !recent.length;
+  if (recent.length) fillGrid($('#continue-row'), recent.map(wideEl));
+
+  const deals = wish.items.filter((w) => w.hit || (w.best && w.best.cut > 0)).sort((a, b) => (b.hit - a.hit) || (b.best?.cut || 0) - (a.best?.cut || 0)).slice(0, 4);
+  $('#home-wish').hidden = !deals.length;
+  if (deals.length) fillGrid($('#home-wish-row'), deals.map((w) => {
+    const card = dealCard({ key: w.key, title: w.title, images: w.images, best: w.best, rating: null, shops: [w.best?.shop].filter(Boolean), kinds: w.kinds }, false);
+    if (w.hit) card.querySelector('.deal-img').insertAdjacentHTML('beforeend', '<span class="free-badge">Wunschpreis erreicht</span>');
+    card.dataset.wishkey = w.key;
+    return card;
+  }));
+
+  const top = vis.filter((g) => g.playtime > 0).sort((a, b) => b.playtime - a.playtime).slice(0, 6);
+  $('#home-top').hidden = top.length < 2;
+  if (top.length >= 2) { fillGrid($('#home-top-row'), top.map(cardEl)); observePerf($('#home-top-row')); }
+
+  const free = shop.free?.results || [];
+  $('#home-free').hidden = !free.length;
+  if (free.length) fillGrid($('#home-free-row'), free.slice(0, 8).map((r) => dealCard(r, ownedSet().has(norm(r.title)))));
+  else if (!shop.freeRequested) {
+    shop.freeRequested = true;
+    api('deals_free').then((res) => { if (res && res.ok) { shop.free = res; if (state.view === 'home') { animateNext = false; renderHome(); } } }).catch(() => {});
+  }
+}
+
 function renderSkeleton() {
-  $('#continue').hidden = true;
   $('#grid').innerHTML = Array.from({ length: 14 }, () => '<div class="card skeleton"><div class="art"></div><div class="meta"><span class="t"></span></div></div>').join('');
 }
 
@@ -315,7 +391,8 @@ function openDetail(g) {
 function updateDetailMeta(g) {
   $('#d-meta').innerHTML = `
     <span>${icon('clock')}${esc(timeAgo(g.lastPlayed))}</span>
-    <span>${icon('gamepad')}${g.playCount ? `${g.playCount}× gestartet` : 'Noch nicht gestartet'}</span>
+    <span>${icon('gamepad')}${g.playtime ? `${fmtHours(g.playtime)} gespielt` : g.playCount ? `${g.playCount}× über Lumen gestartet` : 'Noch nicht gestartet'}</span>
+    ${g.size ? `<span>${icon('download')}${fmtSize(g.size)}</span>` : ''}
     ${g.installDir ? `<span title="${esc(g.installDir)}">${icon('folder')}${esc(g.installDir.length > 46 ? '…' + g.installDir.slice(-45) : g.installDir)}</span>` : ''}`;
   $('#d-fav').classList.toggle('on', g.favorite);
 }
@@ -471,12 +548,7 @@ function bindEvents() {
   $('#nav').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]');
     if (!b) return;
-    if (state.view === b.dataset.view) return;
-    state.view = b.dataset.view;
-    $('#content').scrollTo({ top: 0 });
-    viewTransition();
-    render();
-    animateNext = false;
+    goView(b.dataset.view);
   });
 
   const onCardClick = (e) => {
@@ -495,13 +567,30 @@ function bindEvents() {
   });
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
 
-  $('#sort').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-sort]');
-    if (b) { state.sort = b.dataset.sort; render(); }
+  $('#lib-sort').onchange = (e) => { state.sort = e.target.value; savePref('libSort', state.sort); animateNext = true; render(); animateNext = false; };
+  const size = $('#card-size');
+  size.value = loadPref('cardSize', 158);
+  const applySize = () => { document.documentElement.style.setProperty('--lib-card', size.value + 'px'); $('#grid').style.setProperty('--card-min', size.value + 'px'); };
+  size.oninput = () => { applySize(); savePref('cardSize', +size.value); };
+  applySize();
+  document.querySelectorAll('[data-goto]').forEach((b) => (b.onclick = () => goView(b.dataset.goto)));
+  $('#home-top-row').addEventListener('click', onCardClick);
+  $('#home-random').onclick = randomGame;
+  $('#home').addEventListener('click', (e) => {
+    const h = e.target.closest('[data-wish]');
+    if (h) { e.stopPropagation(); toggleWish(h.dataset.wish, h); return; }
+    const c = e.target.closest('.deal');
+    if (!c) return;
+    if (c.dataset.wishkey) { goView('wishlist'); return; }
+    openFreeDeal(c.dataset.deal);
   });
 
   const search = $('#search');
-  search.addEventListener('input', () => { state.query = search.value.trim(); render(); });
+  search.addEventListener('input', () => {
+    state.query = search.value.trim();
+    if (state.query && (state.view === 'home' || state.view === 'wishlist' || state.view === 'shop')) state.view = 'all';
+    render();
+  });
   search.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { const first = visibleGames()[0]; if (first) openDetail(first); }
     if (e.key === 'Escape') { search.value = ''; state.query = ''; render(); search.blur(); }
@@ -541,16 +630,30 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     const typing = e.target.matches('input, [contenteditable="true"]');
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f')) { e.preventDefault(); search.focus(); search.select(); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f')) {
+      e.preventDefault();
+      const target = state.view === 'shop' ? $('#shop-q') : search;
+      if (state.view === 'wishlist') goView('all');
+      (state.view === 'shop' ? $('#shop-q') : search).focus(); target.select(); return;
+    }
+    if ((e.ctrlKey || e.metaKey) && /^[1-5]$/.test(e.key)) { e.preventDefault(); goView(['home', 'all', 'favorites', 'shop', 'wishlist'][+e.key - 1]); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); return; }
+    if (e.key === 'F5') { e.preventDefault(); rescan(); return; }
     if (e.key === 'Escape') {
       const modal = [...document.querySelectorAll('.modal')].find((m) => !m.hidden);
       if (!$('#menu').hidden) closeMenu(); else if (modal) closeModal(modal); else if (state.detail) closeDetail();
       return;
     }
     if (typing || e.target.matches('select')) return;
+    if (e.key === '?') { $('#keys-modal').hidden = false; return; }
+    const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+    if (arrow && !e.altKey && !e.ctrlKey) { e.preventDefault(); moveFocus(arrow); return; }
     if (state.view === 'shop' && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && /\S/.test(e.key)) { $('#shop-q').focus(); return; }
     if (state.detail && e.key === 'Enter' && document.activeElement === document.body) { launch(state.detail); return; }
-    if (!state.detail && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && /\S/.test(e.key)) search.focus();
+    if (!state.detail && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && /\S/.test(e.key)) {
+      if (state.view === 'home' || state.view === 'wishlist') { state.view = 'all'; render(); }
+      search.focus();
+    }
   });
 }
 
@@ -601,6 +704,9 @@ async function pumpPerf() {
       for (const a of batch) {
         perfCache[a] = res[a] || { level: 'unknown' };
         document.querySelectorAll(`[data-app="${CSS.escape(a)}"] .perf-pill`).forEach((pill) => { pill.outerHTML = perfPill(perfCache[a]); });
+        document.querySelectorAll(`.card[data-app="${CSS.escape(a)}"] .art`).forEach((artEl) => {
+          if (!artEl.querySelector('.perf-pill')) artEl.insertAdjacentHTML('beforeend', perfPill(perfCache[a]));
+        });
         if (res[a]?.rating) document.querySelectorAll(`.deal[data-app="${CSS.escape(a)}"] .deal-tags-sm`).forEach((t) => {
           if (!t.querySelector('.rate-pill')) t.insertAdjacentHTML('afterbegin', ratingPill(res[a].rating));
         });
@@ -864,8 +970,13 @@ function dealCard(r, owned) {
   const tags = (r.tags || []).slice(0, 2).map((t) => `<span class="pill">${esc(tagLabel(t))}</span>`).join('');
   if (r.appid) el.dataset.app = r.appid;
   el.insertAdjacentHTML('beforeend', `<div class="deal-body"><span class="t">${esc(r.title)}</span><div class="price-row">${priceHtml}</div>
-    <div class="deal-tags-sm">${ratingPill(r.rating)}${r.appid ? perfPill(perfCache[r.appid]) : ''}${tags}</div></div>`);
+    <div class="deal-tags-sm">${ratingPill(r.rating)}${r.appid ? perfPill(perfCache[r.appid]) : ''}${r.rating || r.appid ? '' : tags}</div></div>`);
   return el;
+}
+
+function openFreeDeal(key) {
+  if (!key) return;
+  openDeal(key);
 }
 
 function findDealPreview(key) {
@@ -1004,6 +1115,10 @@ async function openSettings() {
   $('#set-key').value = s.itadKey || '';
   $('#set-sgdb').value = s.sgdbKey || '';
   $('#set-cs').checked = s.cheapshark !== false;
+  $('#set-min').checked = !!s.minimizeOnLaunch;
+  $('#set-notify').checked = s.notifications !== false;
+  $('#set-auto').checked = !!s.autostart;
+  $('#set-version').textContent = 'Lumen ' + (s.version || '');
   await loadSystem();
   const o = state.system?.override || {};
   $('#sys-gpu').value = o.gpu || ''; $('#sys-cpu').value = o.cpu || ''; $('#sys-ram').value = o.ram_gb || '';
@@ -1018,7 +1133,7 @@ async function saveSettings() {
   const sysRes = await api('system_set_override', { gpu: $('#sys-gpu').value, cpu: $('#sys-cpu').value, ram_gb: $('#sys-ram').value ? +$('#sys-ram').value : null });
   state.system = sysRes;
   if (JSON.stringify(sysRes.override || {}) !== before) { for (const k in perfCache) delete perfCache[k]; }
-  const res = await api('save_settings', { itadKey: $('#set-key').value, sgdbKey: $('#set-sgdb').value, country: $('#set-country').value, cheapshark: $('#set-cs').checked });
+  const res = await api('save_settings', { itadKey: $('#set-key').value, sgdbKey: $('#set-sgdb').value, country: $('#set-country').value, cheapshark: $('#set-cs').checked, minimizeOnLaunch: $('#set-min').checked, notifications: $('#set-notify').checked, autostart: $('#set-auto').checked });
   btn.disabled = false; btn.textContent = 'Speichern';
   if (!res.ok) { $('#set-error').textContent = res.error; $('#set-error').hidden = false; return; }
   state.settings = res;
@@ -1289,6 +1404,82 @@ function bindUpdateEvents() {
   };
 }
 
+/* ======================================================================= Zufallsspiel */
+function randomGame() {
+  const pool = state.games.filter((g) => !g.hidden);
+  if (!pool.length) { toast('Noch keine Spiele in der Bibliothek', 'alert', true); return; }
+  // wenig gespielte Spiele bekommen eine höhere Chance
+  const weights = pool.map((g) => 1 / (1 + (g.playtime || 0) / 600));
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  const pick = pool.find((g, i) => (r -= weights[i]) <= 0) || pool[0];
+  openDetail(pick);
+}
+
+/* ======================================================================= Navigation mit Pfeiltasten & Controller */
+const NAV_SELECTOR = '.card, .deal, .wide, .nav-item';
+
+function navTargets() {
+  const scope = !$('#deal-modal').hidden || !$('#settings-modal').hidden ? null : state.detail ? $('#detail') : document;
+  if (!scope) return [];
+  const sel = state.detail ? '#d-play, #d-fav, #d-more, #d-close' : NAV_SELECTOR;
+  return [...scope.querySelectorAll(sel)].filter((el) => el.offsetParent !== null && !el.closest('[hidden]'));
+}
+
+function moveFocus(dir) {
+  const items = navTargets();
+  if (!items.length) return;
+  const cur = document.activeElement && items.includes(document.activeElement) ? document.activeElement : null;
+  if (!cur) { (items.find((el) => el.matches('.card, .deal, .wide')) || items[0]).focus(); return; }
+  const r0 = cur.getBoundingClientRect();
+  const c0 = { x: r0.left + r0.width / 2, y: r0.top + r0.height / 2 };
+  let best = null, bestScore = Infinity;
+  for (const el of items) {
+    if (el === cur) continue;
+    const r = el.getBoundingClientRect();
+    const c = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const dx = c.x - c0.x, dy = c.y - c0.y;
+    const ok = { left: dx < -4, right: dx > 4, up: dy < -4, down: dy > 4 }[dir];
+    if (!ok) continue;
+    const main = dir === 'left' || dir === 'right' ? Math.abs(dx) : Math.abs(dy);
+    const cross = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
+    const score = main + cross * 2.2;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+
+const pad = { active: false, prev: [], lastMove: 0 };
+function pollGamepad() {
+  const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
+  if (!gp) { pad.active = false; return; }
+  const pressed = gp.buttons.map((b) => b.pressed);
+  const edge = (i) => pressed[i] && !pad.prev[i];
+  const now = performance.now();
+  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+  const dir = pressed[12] || ay < -0.6 ? 'up' : pressed[13] || ay > 0.6 ? 'down' : pressed[14] || ax < -0.6 ? 'left' : pressed[15] || ax > 0.6 ? 'right' : null;
+  if (dir && now - pad.lastMove > (pad.held ? 120 : 260)) { pad.held = pad.lastDir === dir; pad.lastDir = dir; pad.lastMove = now; moveFocus(dir); }
+  if (!dir) { pad.held = false; pad.lastDir = null; }
+  if (edge(0)) { // A
+    if (state.detail && document.activeElement === document.body) launch(state.detail);
+    else document.activeElement?.click();
+  }
+  if (edge(1)) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); // B
+  if (edge(3) && state.detail) toggleFavorite(state.detail); // Y
+  if (edge(4) || edge(5)) { // LB / RB: Ansicht wechseln
+    const order = ['home', 'all', 'favorites', 'shop', 'wishlist'];
+    const i = Math.max(0, order.indexOf(state.view));
+    goView(order[(i + (edge(5) ? 1 : order.length - 1)) % order.length]);
+    setTimeout(() => moveFocus('down'), 380);
+  }
+  if (edge(9)) goView('home'); // Start
+  pad.prev = pressed;
+  requestAnimationFrame(pollGamepad);
+}
+window.addEventListener('gamepadconnected', (e) => {
+  toast(`Controller verbunden: ${e.gamepad.id.replace(/\s*\(.*\)/, '').slice(0, 40)}`, 'gamepad');
+  if (!pad.active) { pad.active = true; requestAnimationFrame(pollGamepad); }
+});
+
 /* ======================================================================= Start */
 async function load() {
   renderSkeleton();
@@ -1348,6 +1539,7 @@ const Mock = (() => {
     favorite: [1, 4, 9].includes(i), hidden: false,
     lastPlayed: i < 4 ? now - ago[i] : null, playCount: i < 4 ? 14 - i * 3 : 0,
     cover: [], hero: [], custom: false, manual: source === 'manual', appid: source === 'steam' ? String(2000 + i) : null,
+    playtime: [2710, 1830, 9420, 640, 120, 3300, 0, 15000, 45, 880, 0, 230, 5400, 0, 760, 0, 1200, 90][i], size: (i + 3) * 7.3e9, added: now - i * 86400,
   }));
   const g = (id) => games.find((x) => x.id === id);
   const wait = (v) => new Promise((r) => setTimeout(() => r(v), 120));

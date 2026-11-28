@@ -19,6 +19,42 @@ Lumen nutzt WebView2 für die Oberfläche. Unter Windows 11 ist das schon instal
 ### Als eigene .exe (optional)
 Nach dem ersten Start einmal **`Als_EXE_bauen.bat`** ausführen. Danach liegt eine einzelne `Lumen.exe` im Ordner `dist`, die du überallhin kopieren, an die Taskleiste anheften oder in den Autostart legen kannst.
 
+## Fenster
+
+Lumen ist ein ganz normales Windows-Fenster mit dunkler Titelleiste – alle Windows-Funktionen gehen:
+
+- an den **linken/rechten Rand ziehen** → halbe Bildschirmhälfte (oder `Win + ←/→`)
+- an den **oberen Rand ziehen** → Vollbild (oder `Win + ↑`, Doppelklick auf die Titelleiste)
+- Snap-Layouts beim Überfahren des Maximieren-Knopfs (Windows 11), Größe am Rand ändern
+- Lumen merkt sich Größe, Position und ob es maximiert war
+
+## Startseite
+
+Begrüßung, Gesamtspielzeit, **Weiterspielen**, reduzierte Spiele deiner Wunschliste, **Gerade gratis** und deine meistgespielten Spiele. Der Knopf **„Was soll ich spielen?“** schlägt ein zufälliges Spiel vor – wenig gespielte bevorzugt.
+
+Für Steam-Spiele liest Lumen die **echte Spielzeit** und „zuletzt gespielt“ direkt aus Steam. In der Bibliothek kannst du nach Name, zuletzt gespielt, **Spielzeit**, **Größe** oder neu hinzugefügt sortieren und die **Covergröße** mit dem Regler anpassen.
+
+## Steuerung
+
+| Taste | Aktion |
+|---|---|
+| `Strg K` | Suchen |
+| `Strg 1–5` | Start · Bibliothek · Favoriten · Preisvergleich · Wunschliste |
+| `← ↑ → ↓` | zwischen Spielen bewegen, `Enter` öffnet |
+| `Strg ,` | Einstellungen |
+| `F5` | neu scannen |
+| `?` | alle Tastenkürzel |
+
+**Controller** (Xbox/PlayStation): Steuerkreuz/Stick bewegen, A öffnen/spielen, B zurück, LB/RB Ansicht wechseln, Y Favorit.
+
+Findet die Bibliothekssuche nichts, bietet Lumen an, das Spiel direkt im Preisvergleich zu suchen.
+
+## Einstellungen (Auswahl)
+
+- **Beim Spielstart minimieren**
+- **Mit Windows starten** (minimiert) – damit die Wunschliste auch im Hintergrund Preise prüft
+- **Windows-Benachrichtigungen** bei Preisalarmen
+
 ## Bedienung
 
 | Aktion | So geht's |
@@ -158,6 +194,9 @@ scanners.py   findet Spiele von Steam, Epic, GOG, Ubisoft
 artwork.py    sucht Cover und Hintergrundbilder
 updater.py    Updates aus ZIP oder GitHub
 version.py    aktuelle Versionsnummer
+winutil.py    Windows: Titelleiste, Icon, Autostart, Benachrichtigungen
+net.py        Internet mit Zertifikats-Rückfall
+assets/       App-Icon
 perf.py       Hardware-Erkennung und Leistungs-Check
 deals.py      Preisvergleich (Steam, GOG, Epic, IsThereAnyDeal, CheapShark)
 ui/           Oberfläche (HTML, CSS, JavaScript)

@@ -7,7 +7,7 @@ if not exist ".venv\lumen_ok.txt" (
   exit /b 1
 )
 ".venv\Scripts\python.exe" -m pip install pyinstaller -q
-".venv\Scripts\pyinstaller.exe" --noconfirm --clean --windowed --onefile --name Lumen --add-data "ui;ui" app.py
+".venv\Scripts\pyinstaller.exe" --noconfirm --clean --windowed --onefile --name Lumen --icon assets\lumen.ico --add-data "ui;ui" --add-data "assets;assets" app.py
 echo.
 echo Fertig! Deine Lumen.exe liegt im Ordner "dist".
 pause

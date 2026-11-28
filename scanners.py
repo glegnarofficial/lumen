@@ -131,8 +131,39 @@ def scan_steam():
                 "install_dir": str(apps / "common" / st.get("installdir", "")),
                 "launch": {"type": "uri", "target": f"steam://rungameid/{appid}"},
                 "art": {"steam_appid": appid},
+                "size": int(st.get("sizeondisk") or 0) or None,
             })
+    stats = steam_playtime(root)
+    for g in games:
+        st = stats.get(g["art"]["steam_appid"])
+        if st:
+            g["playtime"], g["steam_last_played"] = st
     return games
+
+
+def steam_playtime(root):
+    """Spielzeit (Minuten) und zuletzt gespielt aus Steams localconfig.vdf aller Nutzer auf diesem PC."""
+    result = {}
+    userdata = Path(root) / "userdata"
+    if not userdata.is_dir():
+        return result
+    for cfg in userdata.glob("*/config/localconfig.vdf"):
+        try:
+            data = parse_vdf(cfg.read_text(encoding="utf-8", errors="ignore"))
+            apps = data.get("userlocalconfigstore", {}).get("software", {}).get("valve", {}).get("steam", {}).get("apps", {})
+        except Exception:
+            continue
+        for appid, info in apps.items():
+            if not isinstance(info, dict):
+                continue
+            try:
+                minutes = int(info.get("playtime") or 0)
+                last = int(info.get("lastplayed") or 0)
+            except ValueError:
+                continue
+            old = result.get(appid, (0, 0))
+            result[appid] = (max(old[0], minutes), max(old[1], last))
+    return result
 
 
 # --------------------------------------------------------------------------- Epic Games

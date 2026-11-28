@@ -8,23 +8,8 @@
 </head>
 <body>
   <div class="app">
-    <header class="titlebar">
-      <div class="brand pywebview-drag-region"><span class="logo"></span>Lumen</div>
-      <div class="drag pywebview-drag-region"></div>
-      <label class="search">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="search" type="text" placeholder="Bibliothek durchsuchen" autocomplete="off" spellcheck="false">
-        <kbd>Strg K</kbd>
-      </label>
-      <div class="drag pywebview-drag-region"></div>
-      <div class="win">
-        <button data-win="win_minimize" title="Minimieren"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
-        <button data-win="win_toggle_maximize" title="Maximieren"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg></button>
-        <button data-win="win_close" class="close" title="Schließen"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
-      </div>
-    </header>
-
     <aside class="sidebar">
+      <div class="brand"><span class="logo"></span><span class="label">Lumen</span></div>
       <div class="nav-pill" id="nav-pill"></div>
       <nav id="nav"></nav>
       <div class="sidebar-foot">
@@ -35,7 +20,45 @@
       </div>
     </aside>
 
+    <div class="main-col">
+    <header class="topbar">
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="text" placeholder="Bibliothek durchsuchen" autocomplete="off" spellcheck="false">
+        <kbd>Strg K</kbd>
+      </label>
+      <div class="spacer"></div>
+      <div class="topbar-hint" id="topbar-hint"></div>
+    </header>
     <main class="content" id="content">
+      <section class="home" id="home" hidden>
+        <div class="home-hero">
+          <div>
+            <span class="eyebrow" id="home-greet">Willkommen zurück</span>
+            <h1 id="home-title">Was spielst du heute?</h1>
+          </div>
+          <div class="home-side">
+            <div class="home-stats" id="home-stats"></div>
+            <button class="btn-ghost sm" id="home-random"><span data-icon="dice"></span>Was soll ich spielen?</button>
+          </div>
+        </div>
+        <div class="home-block" id="home-continue" hidden>
+          <div class="section-head"><h2>Weiterspielen</h2><div class="spacer"></div><button class="link-btn" data-goto="all">Ganze Bibliothek</button></div>
+          <div class="continue-row" id="continue-row"></div>
+        </div>
+        <div class="home-block" id="home-wish" hidden>
+          <div class="section-head"><h2>Auf deiner Wunschliste reduziert</h2><div class="spacer"></div><button class="link-btn" data-goto="wishlist">Zur Wunschliste</button></div>
+          <div class="deal-grid compact" id="home-wish-row"></div>
+        </div>
+        <div class="home-block" id="home-free" hidden>
+          <div class="section-head"><h2>Gerade gratis</h2><span class="count">Epic, Steam, GOG &amp; mehr</span><div class="spacer"></div><button class="link-btn" data-goto="shop">Zum Preisvergleich</button></div>
+          <div class="free-row" id="home-free-row"></div>
+        </div>
+        <div class="home-block" id="home-top" hidden>
+          <div class="section-head"><h2>Meistgespielt</h2></div>
+          <div class="grid" id="home-top-row"></div>
+        </div>
+      </section>
       <section class="shop" id="shop" hidden>
         <div class="shop-hero">
           <span class="eyebrow">Preisvergleich &amp; Entdecken</span>
@@ -127,19 +150,21 @@
           <button class="btn-primary" id="wish-goshop" style="margin-top:18px">Zum Preisvergleich</button>
         </div>
       </section>
-      <section class="continue" id="continue">
-        <h2>Weiterspielen</h2>
-        <div class="continue-row" id="continue-row"></div>
-      </section>
       <section id="library">
         <div class="section-head">
           <h2 id="grid-title">Alle Spiele</h2>
           <span class="count" id="grid-count"></span>
           <div class="spacer"></div>
-          <div class="seg" id="sort">
-            <button data-sort="name" class="on">A–Z</button>
-            <button data-sort="recent">Zuletzt</button>
-          </div>
+          <label class="size-ctl" title="Covergröße"><span data-icon="grid"></span><input type="range" id="card-size" min="130" max="240" step="10" value="158"></label>
+          <label class="select"><span>Sortieren</span>
+            <select id="lib-sort">
+              <option value="name">A–Z</option>
+              <option value="recent">Zuletzt gespielt</option>
+              <option value="playtime">Spielzeit</option>
+              <option value="size">Größe</option>
+              <option value="added">Neu hinzugefügt</option>
+            </select>
+          </label>
         </div>
         <div class="grid" id="grid"></div>
         <div class="empty" id="empty" hidden>
@@ -149,6 +174,7 @@
         </div>
       </section>
     </main>
+    </div>
   </div>
 
   <div class="detail" id="detail" hidden>
@@ -196,7 +222,22 @@
     <form class="modal-card settings-card" id="settings-form">
       <button type="button" class="icon-btn modal-close" data-close><span data-icon="close"></span></button>
       <h2>Einstellungen</h2>
-      <p class="muted">Cover &amp; Bilder</p>
+      <p class="muted" id="set-version"></p>
+      <p class="muted section-gap first">Allgemein</p>
+      <label class="check">
+        <input type="checkbox" id="set-min">
+        <span><b>Beim Spielstart minimieren</b><br>Lumen geht aus dem Weg, sobald ein Spiel startet.</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="set-auto">
+        <span><b>Mit Windows starten</b><br>Startet minimiert – so bekommst du Preisalarme der Wunschliste auch ohne Lumen zu öffnen.</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="set-notify">
+        <span><b>Windows-Benachrichtigungen</b><br>Meldet sich rechts unten, wenn ein Spiel auf der Wunschliste günstiger wird.</span>
+      </label>
+      <p class="hint" style="margin-top:12px">Tastenkürzel anzeigen: <kbd>?</kbd> · Xbox-/PlayStation-Controller werden unterstützt.</p>
+      <p class="muted section-gap">Cover &amp; Bilder</p>
       <label class="field">
         <span>SteamGridDB API-Key <em>(optional, kostenlos – findet Cover für fast jedes Spiel)</em></span>
         <input id="set-sgdb" type="password" placeholder="Key hier einfügen" autocomplete="off" spellcheck="false">
@@ -263,6 +304,26 @@
           <button type="button" class="btn-ghost" id="upd-repo-save">Speichern</button>
         </div>
       </details>
+    </div>
+  </div>
+
+  <div class="modal" id="keys-modal" hidden>
+    <div class="modal-card keys-card">
+      <button type="button" class="icon-btn modal-close" data-close><span data-icon="close"></span></button>
+      <h2>Tastenkürzel</h2>
+      <div class="keys">
+        <kbd>Strg K</kbd><span>Suchen</span>
+        <kbd>Strg 1 – 5</kbd><span>Start · Bibliothek · Favoriten · Preisvergleich · Wunschliste</span>
+        <kbd>Strg ,</kbd><span>Einstellungen</span>
+        <kbd>Enter</kbd><span>Ersten Treffer öffnen · in der Detailansicht: Spielen</span>
+        <kbd>Esc</kbd><span>Schließen</span>
+        <kbd>F5</kbd><span>Bibliothek neu scannen</span>
+        <kbd>Win ← / →</kbd><span>Fenster links/rechts andocken</span>
+        <kbd>Win ↑</kbd><span>Vollbild (oder Fenster an den oberen Rand ziehen)</span>
+        <kbd>?</kbd><span>Diese Übersicht</span>
+        <kbd>← ↑ → ↓</kbd><span>Zwischen Spielen bewegen</span>
+        <kbd>🎮 A / B</kbd><span>Öffnen / Zurück · LB/RB: Ansicht wechseln · Y: Favorit</span>
+      </div>
     </div>
   </div>
 

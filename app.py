@@ -23,6 +23,7 @@ import deals
 import perf
 import scanners
 import updater
+import winutil
 from version import VERSION
 
 APP_NAME = "Lumen"
@@ -149,10 +150,27 @@ class Api:
         return self._state["user"].setdefault(gid, {})
 
     def _scan(self):
-        games = scanners.scan_all() + [dict(m) for m in self._state["manual"]]
+        found = scanners.scan_all()
+        games = found + [dict(m) for m in self._state["manual"]]
+        now = time.time()
+        first_seen = self._state.setdefault("first_seen", {})
+        for g in games:
+            first_seen.setdefault(g["id"], now)
+        changed = {g["id"] for g in games} != set(self._games) or \
+            any(self._games.get(g["id"], {}).get("playtime") != g.get("playtime") for g in games)
         with self._lock:
             self._games = {g["id"]: g for g in games}
+            self._state["last_scan"] = found
         self._start_artwork()
+        return changed
+
+    def _background_scan(self):
+        try:
+            if self._scan():
+                self._save()
+                self._notify()
+        except Exception:
+            pass
 
     def _local_steam(self, appid) -> dict:
         if appid not in self._local_art:
@@ -191,7 +209,10 @@ class Api:
             "installDir": g.get("install_dir", ""),
             "favorite": bool(user.get("favorite")),
             "hidden": bool(user.get("hidden")),
-            "lastPlayed": user.get("last_played"),
+            "lastPlayed": max(user.get("last_played") or 0, g.get("steam_last_played") or 0) or None,
+            "playtime": g.get("playtime") or 0,
+            "size": g.get("size"),
+            "added": self._state.get("first_seen", {}).get(g["id"]),
             "playCount": user.get("play_count", 0),
             "cover": cover,
             "hero": hero,
@@ -270,7 +291,13 @@ class Api:
     # ------------------------------------------------------------------ Bibliothek
     def get_library(self):
         if not self._games:
-            self._scan()
+            cached = self._state.get("last_scan")
+            if cached:  # Sofortstart: letzte bekannte Bibliothek anzeigen, im Hintergrund neu scannen
+                with self._lock:
+                    self._games = {g["id"]: g for g in cached + [dict(m) for m in self._state["manual"]]}
+                threading.Thread(target=self._background_scan, daemon=True).start()
+            else:
+                self._scan()
         with self._lock:
             return {"games": [self._public(g) for g in self._games.values()]}
 
@@ -299,6 +326,8 @@ class Api:
                     subprocess.Popen([exe, *args.split()], cwd=cwd)
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
+        if self._state["settings"].get("minimize_on_launch") and self._window:
+            threading.Timer(1.0, self._window.minimize).start()
         user = self._user(gid)
         user["last_played"] = time.time()
         user["play_count"] = user.get("play_count", 0) + 1
@@ -436,7 +465,10 @@ class Api:
         s = self._state["settings"]
         return {"itadKey": s.get("itad_key", ""), "sgdbKey": s.get("sgdb_key", ""),
                 "country": self._deals.country, "currency": self._deals.currency,
-                "cheapshark": bool(s.get("cheapshark", True)), "sources": self._deals.sources()}
+                "cheapshark": bool(s.get("cheapshark", True)), "sources": self._deals.sources(),
+                "minimizeOnLaunch": bool(s.get("minimize_on_launch")), "autostart": winutil.autostart_enabled(),
+                "notifications": bool(s.get("notifications", True)),
+                "version": VERSION}
 
     def save_settings(self, values):
         key = (values.get("itadKey") or "").strip()
@@ -451,7 +483,11 @@ class Api:
             return {"ok": False, "error": "Der SteamGridDB-Key wurde abgelehnt. Bitte prüfen."}
         sgdb_changed = sgdb != self._state["settings"].get("sgdb_key", "")
         self._state["settings"].update({"itad_key": key, "country": country, "sgdb_key": sgdb,
-                                        "cheapshark": bool(values.get("cheapshark", True))})
+                                        "cheapshark": bool(values.get("cheapshark", True)),
+                                        "minimize_on_launch": bool(values.get("minimizeOnLaunch")),
+                                        "notifications": bool(values.get("notifications", True))})
+        if "autostart" in values and bool(values["autostart"]) != winutil.autostart_enabled():
+            winutil.set_autostart(bool(values["autostart"]))
         if sgdb_changed:  # mit neuem Key alle Spiele ohne Cover neu suchen
             self._state["art"] = {k: v for k, v in self._state["art"].items() if v.get("cover")}
             self._start_artwork()
@@ -657,6 +693,15 @@ class Api:
         finally:
             if keys is None:
                 self._wish_running = False
+        if alerts and self._state["settings"].get("notifications", True):
+            for a in alerts[:3]:
+                cur = {"EUR": "€", "CHF": "CHF", "GBP": "£", "USD": "$"}.get(a.get("currency"), "€")
+                price = f"{a['price']:.2f}".replace(".", ",") + f" {cur}"
+                if a["type"] == "target":
+                    winutil.toast(f"Wunschpreis erreicht: {a['title']}", f"Jetzt {price} bei {a['shop']}")
+                else:
+                    old = f"{a['old']:.2f}".replace(".", ",") + f" {cur}"
+                    winutil.toast(f"{a['title']} ist günstiger", f"{price} statt {old} bei {a['shop']}")
         if self._window:
             try:
                 self._window.evaluate_js(f"window.lumen && window.lumen.wishlistUpdated({json.dumps(alerts)})")
@@ -754,20 +799,71 @@ class Api:
         self._window.destroy()
 
 
+def _window_geometry(state: dict):
+    """Letzte Fenstergröße/-position – nur übernehmen, wenn sie noch auf einem Bildschirm liegt."""
+    g = state.get("window") or {}
+    w = max(1000, min(int(g.get("width") or 1380), 7680))
+    h = max(640, min(int(g.get("height") or 860), 4320))
+    x, y = g.get("x"), g.get("y")
+    if x is None or y is None or not winutil.point_visible(x + 80, y + 20):
+        x = y = None  # zentriert öffnen
+    return {"width": w, "height": h, "x": x, "y": y, "maximized": bool(g.get("maximized"))}
+
+
 def main():
+    winutil.set_app_id()
     api = Api()
+    geo = _window_geometry(api._state)
+    start_minimized = "--minimized" in sys.argv
     window = webview.create_window(
         APP_NAME,
         url="ui/index.html",
         js_api=api,
-        width=1380,
-        height=860,
-        min_size=(1000, 640),
-        frameless=True,
-        easy_drag=False,
+        width=geo["width"],
+        height=geo["height"],
+        x=geo["x"],
+        y=geo["y"],
+        min_size=(960, 600),
+        maximized=geo["maximized"] and not start_minimized,
+        minimized=start_minimized,
         background_color="#0a0b10",
+        text_select=False,
     )
     api._window = window
+    win = api._state.setdefault("window", {})
+    win.update({k: v for k, v in geo.items() if v is not None})
+
+    def on_shown():
+        hwnd = winutil.find_hwnd(window, APP_NAME)
+        winutil.style_titlebar(hwnd)
+        winutil.set_icon(hwnd)
+
+    def on_resized(width, height):
+        if not win.get("maximized"):
+            win["width"], win["height"] = int(width), int(height)
+
+    def on_moved(x, y):
+        if not win.get("maximized") and x > -10000 and y > -10000:  # minimiert = -32000
+            win["x"], win["y"] = int(x), int(y)
+
+    def on_maximized():
+        win["maximized"] = True
+
+    def on_restored():
+        win["maximized"] = False
+
+    def on_closing():
+        try:
+            api._save()
+        except Exception:
+            pass
+
+    window.events.shown += on_shown
+    window.events.resized += on_resized
+    window.events.moved += on_moved
+    window.events.maximized += on_maximized
+    window.events.restored += on_restored
+    window.events.closing += on_closing
     threading.Thread(target=api._wish_scheduler, daemon=True).start()
     webview.start(http_server=True, debug=os.environ.get("LUMEN_DEBUG") == "1")
 
