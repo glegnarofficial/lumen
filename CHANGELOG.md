@@ -1,5 +1,12 @@
 # Was ist neu in Lumen
 
+## 2.1.0
+- Neuigkeiten und Patchnotes zu deinen Steam-Spielen in der Detailansicht
+- Meldung, wenn es neue Gratis-Spiele gibt (Epic, Steam, GOG & Co.)
+- Akzentfarbe wählbar (Einstellungen)
+- „Spielen“-Knopf steht jetzt direkt unter dem Titel
+- Fix: Detailansicht im Preisvergleich stürzte mit IsThereAnyDeal-Key ab
+
 ## 2.0.0
 - Fenster „Was ist neu“ nach jedem Update, Änderungen schon vor dem Installieren sichtbar
 - Screenshots in der Detailansicht (Bibliothek und Preisvergleich), groß ansehen per Klick

@@ -395,6 +395,12 @@ function openDetail(g) {
       extra.innerHTML = `${r.description ? `<p class="detail-desc">${esc(r.description)}</p>` : ''}<div class="ratings">${ratingsBlock(ratings)}</div>${galleryHtml(r.screenshots)}${r.perf ? perfPanel(r.perf, r.system) : ''}`;
       hydrateIcons(extra);
       bindGallery(extra, r.screenshots || []);
+      api('news', g.appid).then((items) => {
+        if (state.detail !== g.id || !items || !items.length) return;
+        extra.insertAdjacentHTML('beforeend', `<div class="news-box"><div class="nb-head">${icon('globe')}Neuigkeiten</div>${items.slice(0, 3).map((n) => `
+          <button class="news-item" data-url="${esc(n.url)}"><b>${esc(n.title)}</b><span>${esc(new Date(n.date * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' }))}${n.text ? ' · ' + esc(n.text) : ''}</span></button>`).join('')}</div>`);
+        hydrateIcons(extra);
+      }).catch(() => {});
       if (r.perf) perfCache[g.appid] = { level: r.perf.level, title: r.perf.title };
     }).catch(() => { extra.innerHTML = ''; });
   }
@@ -629,6 +635,11 @@ function bindEvents() {
   $('#btn-settings').onclick = openSettings;
   $('#settings-form').addEventListener('submit', (e) => { e.preventDefault(); saveSettings(); });
   $('#set-howto').onclick = () => api('open_url', 'https://docs.isthereanydeal.com/');
+  $('#swatches').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-accent]');
+    if (!b) return;
+    savePref('accent', b.dataset.accent); applyAccent(b.dataset.accent); renderSwatches();
+  });
   $('#sys-redetect').onclick = async () => {
     $('#sys-box').innerHTML = '<div class="loading-row" style="padding:12px"><div class="spinner"></div>Erkenne Hardware …</div>';
     state.system = await api('system_redetect'); renderSystemBox();
@@ -656,7 +667,11 @@ function bindEvents() {
   $('#d-fav').onclick = () => toggleFavorite(state.detail);
   $('#d-more').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(findGame(state.detail), r.left, r.bottom + 8); };
   $('#detail').addEventListener('mousedown', (e) => { if (e.target.classList.contains('detail-shade') || e.target.id === 'detail') closeDetail(); });
-  $('#detail').addEventListener('click', (e) => { if (e.target.closest('[data-open-settings]')) openSettings(); });
+  $('#detail').addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-settings]')) { openSettings(); return; }
+    const n = e.target.closest('.news-item[data-url]');
+    if (n) api('open_url', n.dataset.url);
+  });
   $('#d-title').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); finishRename(true); }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishRename(false); }
@@ -808,7 +823,6 @@ const CURRENCY_SIGN = { EUR: '€', CHF: 'CHF', GBP: '£', USD: '$' };
 const SOURCE_NAMES = [['steam', 'Steam'], ['gog', 'GOG'], ['epic', 'Epic'], ['itad', 'IsThereAnyDeal'], ['cheapshark', 'CheapShark'],
   ['itch', 'itch.io'], ['freetogame', 'FreeToGame'], ['gamerpower', 'GamerPower'], ['github', 'GitHub']];
 const SCOPE_SOURCES = { all: null, shops: ['steam', 'gog', 'epic', 'itad', 'cheapshark'], indie: ['itch', 'freetogame', 'gamerpower', 'epic'], opensource: ['github'] };
-const STATUS_NAME = { steam: 'Steam', gog: 'GOG', epic: 'Epic', itad: 'IsThereAnyDeal', cheapshark: 'CheapShark' };
 const shop = {
   f: { query: '', price: 'any', sale: false, tags: [], sort: 'relevance', scope: 'all', rating: 0 },
   perfFilter: false,
@@ -1160,6 +1174,8 @@ async function openSettings() {
   $('#set-cs').checked = s.cheapshark !== false;
   $('#set-min').checked = !!s.minimizeOnLaunch;
   $('#set-notify').checked = s.notifications !== false;
+  $('#set-free').checked = s.notifyFree !== false;
+  renderSwatches();
   $('#set-auto').checked = !!s.autostart;
   $('#set-version').textContent = 'Lumen ' + (s.version || '');
   await loadSystem();
@@ -1176,7 +1192,7 @@ async function saveSettings() {
   const sysRes = await api('system_set_override', { gpu: $('#sys-gpu').value, cpu: $('#sys-cpu').value, ram_gb: $('#sys-ram').value ? +$('#sys-ram').value : null });
   state.system = sysRes;
   if (JSON.stringify(sysRes.override || {}) !== before) { for (const k in perfCache) delete perfCache[k]; }
-  const res = await api('save_settings', { itadKey: $('#set-key').value, sgdbKey: $('#set-sgdb').value, country: $('#set-country').value, cheapshark: $('#set-cs').checked, minimizeOnLaunch: $('#set-min').checked, notifications: $('#set-notify').checked, autostart: $('#set-auto').checked });
+  const res = await api('save_settings', { itadKey: $('#set-key').value, sgdbKey: $('#set-sgdb').value, country: $('#set-country').value, cheapshark: $('#set-cs').checked, minimizeOnLaunch: $('#set-min').checked, notifications: $('#set-notify').checked, notifyFree: $('#set-free').checked, autostart: $('#set-auto').checked });
   btn.disabled = false; btn.textContent = 'Speichern';
   if (!res.ok) { $('#set-error').textContent = res.error; $('#set-error').hidden = false; return; }
   state.settings = res;
@@ -1466,6 +1482,20 @@ function bindUpdateEvents() {
   };
 }
 
+/* ======================================================================= Akzentfarbe */
+const ACCENTS = { lila: ['#8b7bff', '#5ad1ff'], blau: ['#4f8bff', '#5ad1ff'], gruen: ['#2fd17c', '#a3e635'], rot: ['#ff5d6c', '#ffb35a'], orange: ['#ff9a3d', '#ffd25e'], pink: ['#ff5d8f', '#b57cf0'] };
+function applyAccent(name) {
+  const [a, b] = ACCENTS[name] || ACCENTS.lila;
+  const root = document.documentElement.style;
+  root.setProperty('--accent', a);
+  root.setProperty('--accent-2', b);
+}
+function renderSwatches() {
+  const cur = loadPref('accent', 'lila');
+  $('#swatches').innerHTML = Object.entries(ACCENTS).map(([k, [a, b]]) => `<button type="button" class="swatch ${k === cur ? 'on' : ''}" data-accent="${k}" title="${k}" style="background:linear-gradient(135deg, ${a}, ${b})"></button>`).join('');
+}
+applyAccent(loadPref('accent', 'lila'));
+
 /* ======================================================================= Screenshots */
 const lb = { list: [], i: 0 };
 function galleryHtml(shots) {
@@ -1672,6 +1702,11 @@ function boot() {
 }
 
 window.lumen = {
+  freeUpdated: (titles) => {
+    toast(`Neu gratis: ${titles.slice(0, 2).join(', ')}${titles.length > 2 ? ' …' : ''}`, 'gift');
+    shop.free = null; shop.freeRequested = false;
+    if (state.view === 'home') { animateNext = false; renderHome(); }
+  },
   systemUpdated: () => { loadSystem().then(() => { for (const k in perfCache) delete perfCache[k]; if (shop.started) renderSources(); }); },
   wishlistUpdated: (alerts) => window.lumenWish(alerts),
   refresh: async () => {
@@ -1737,6 +1772,7 @@ const Mock = (() => {
     save_settings: (v) => wait({ ok: true, itadKey: v.itadKey, country: v.country, currency: 'EUR', cheapshark: v.cheapshark, sources: { steam: true, gog: true, epic: true, itad: !!v.itadKey, cheapshark: v.cheapshark, itch: true, freetogame: true, gamerpower: true, github: true } }),
     open_url: () => wait(true),
     refind_art: () => wait(true),
+    news: () => wait([{ title: 'Patch 8 ist da: Neue Enden und Fotomodus', date: Date.now() / 1000 - 86400 * 3, url: 'https://example.com', text: 'Das bisher größte Update bringt neue Inhalte, Verbesserungen und hunderte Fehlerbehebungen.' }, { title: 'Hotfix 2', date: Date.now() / 1000 - 86400 * 20, url: 'https://example.com', text: 'Stabilitätsverbesserungen.' }]),
     whats_new: () => wait({ show: true, version: '2.0.0', changes: [['2.0.0', ['Screenshots in der Detailansicht', 'Fenster „Was ist neu“']], ['1.9.0', ['Sammlungen']]] }),
     system_info: () => wait(mockSystem),
     system_redetect: () => wait(mockSystem),

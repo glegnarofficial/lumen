@@ -129,6 +129,7 @@ class Api:
         self._images = ImageServer()
         self._local_art: dict[str, dict] = {}
         self._pending_update = None
+        self._news_cache: dict = {}
         self._wish_running = False
         self._steaminfo = self._load_steaminfo()
         self._info_lock = threading.Lock()
@@ -485,6 +486,7 @@ class Api:
                 "cheapshark": bool(s.get("cheapshark", True)), "sources": self._deals.sources(),
                 "minimizeOnLaunch": bool(s.get("minimize_on_launch")), "autostart": winutil.autostart_enabled(),
                 "notifications": bool(s.get("notifications", True)),
+                "notifyFree": bool(s.get("notify_free", True)),
                 "version": VERSION}
 
     def save_settings(self, values):
@@ -502,7 +504,8 @@ class Api:
         self._state["settings"].update({"itad_key": key, "country": country, "sgdb_key": sgdb,
                                         "cheapshark": bool(values.get("cheapshark", True)),
                                         "minimize_on_launch": bool(values.get("minimizeOnLaunch")),
-                                        "notifications": bool(values.get("notifications", True))})
+                                        "notifications": bool(values.get("notifications", True)),
+                                        "notify_free": bool(values.get("notifyFree", True))})
         if "autostart" in values and bool(values["autostart"]) != winutil.autostart_enabled():
             winutil.set_autostart(bool(values["autostart"]))
         if sgdb_changed:  # mit neuem Key alle Spiele ohne Cover neu suchen
@@ -640,6 +643,18 @@ class Api:
         if changed:
             self._save_steaminfo()
         return out
+
+    def news(self, appid):
+        key = f"news:{appid}"
+        hit = self._news_cache.get(key)
+        if hit and time.time() - hit[0] < 3600:
+            return hit[1]
+        try:
+            items = deals.steam_news(appid)
+        except deals.DealError:
+            items = []
+        self._news_cache[key] = (time.time(), items)
+        return items
 
     def perf_detail(self, appid):
         info = self._steam_info(appid)
@@ -840,11 +855,41 @@ class Api:
                 except Exception:
                     pass
 
+    def _free_check(self):
+        """Meldet neue Gratis-Spiele (Epic, GamerPower) – höchstens alle 6 Stunden."""
+        s = self._state
+        if not s["settings"].get("notify_free", True) or time.time() - s.get("free_checked", 0) < 6 * 3600:
+            return
+        try:
+            res = self._deals.free()
+        except Exception:
+            return
+        now = [r for r in res.get("results", []) if (r.get("free") or {}).get("status") == "now"]
+        seen = set(s.get("free_seen", []))
+        first_run = not s.get("free_checked")
+        new = [r for r in now if r["key"] not in seen]
+        s["free_seen"] = (list(seen) + [r["key"] for r in new])[-400:]
+        s["free_checked"] = time.time()
+        self._save()
+        if first_run or not new:
+            return
+        owned = {deals.norm_title(g["name"]) for g in self._games.values()}
+        new = [r for r in new if r["key"] not in owned]
+        if new and s["settings"].get("notifications", True):
+            names = ", ".join(r["title"] for r in new[:3]) + (" …" if len(new) > 3 else "")
+            winutil.toast("Neue Gratis-Spiele", names)
+        if new and self._window:
+            try:
+                self._window.evaluate_js(f"window.lumen && window.lumen.freeUpdated && window.lumen.freeUpdated({json.dumps([r['title'] for r in new])})")
+            except Exception:
+                pass
+
     def _wish_scheduler(self):
         time.sleep(8)
         while True:
             if self._state["wishlist"] and time.time() - self._state.get("wish_checked", 0) > self.WISH_INTERVAL:
                 self._wish_refresh()
+            self._free_check()
             time.sleep(600)
 
     # ------------------------------------------------------------------ Updates

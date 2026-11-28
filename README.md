@@ -36,7 +36,7 @@ Für Steam-Spiele liest Lumen die **echte Spielzeit** und „zuletzt gespielt“
 
 ## Detailansicht
 
-Beschreibung, Bewertungen, **Screenshots** (Klick = groß, Pfeiltasten blättern), Leistungs-Check, Spielzeit und Größe. Im ⋯-Menü: Sammlung, Preise vergleichen, **Store-Seite**, Cover, Umbenennen, Ordner, Ausblenden.
+Beschreibung, Bewertungen, **Screenshots**, **Neuigkeiten/Patchnotes** (Steam) (Klick = groß, Pfeiltasten blättern), Leistungs-Check, Spielzeit und Größe. Im ⋯-Menü: Sammlung, Preise vergleichen, **Store-Seite**, Cover, Umbenennen, Ordner, Ausblenden.
 
 Nach jedem Update zeigt Lumen einmal kurz, **was neu ist** (siehe auch `CHANGELOG.md`). Angedockt in einem halben Bildschirm passt sich die Oberfläche automatisch an.
 
@@ -70,6 +70,8 @@ Findet die Bibliothekssuche nichts, bietet Lumen an, das Spiel direkt im Preisve
 - **Beim Spielstart minimieren**
 - **Mit Windows starten** (minimiert) – damit die Wunschliste auch im Hintergrund Preise prüft
 - **Windows-Benachrichtigungen** bei Preisalarmen
+- **Neue Gratis-Spiele melden**
+- **Akzentfarbe** (Lila, Blau, Grün, Rot, Orange, Pink)
 
 ## Bedienung
 

@@ -342,6 +342,17 @@ def steam_items(appids):
     return out
 
 
+def steam_news(appid, count=4):
+    data = _request("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?" + urllib.parse.urlencode(
+        {"appid": appid, "count": count, "maxlength": 240, "format": "json"}))
+    items = []
+    for n in (data.get("appnews") or {}).get("newsitems") or []:
+        text = re.sub(r"\[[^\]]+\]|\{STEAM_CLAN_IMAGE\}[^ ]*|https?://\S+", "", html.unescape(re.sub(r"<[^>]+>", "", n.get("contents", ""))))
+        items.append({"title": html.unescape(n.get("title", "")), "date": n.get("date"), "url": n.get("url"),
+                      "text": re.sub(r"\s+", " ", text).strip()[:220], "feed": n.get("feedlabel")})
+    return items
+
+
 # =========================================================================== GOG
 def _gog_amount(m):
     try:
@@ -1009,9 +1020,9 @@ class Deals:
         tasks = {}
         if e["ids"].get("steam"):
             tasks["Steam"] = lambda: steam_details(e["ids"]["steam"], country, cur)
+        store_like = bool({"store", "giveaway"} & set(e.get("kinds") or {"store"})) or bool(e["ids"].get("steam"))
         if self.key and store_like:
             tasks["IsThereAnyDeal"] = lambda: itad_prices(self.key, e["ids"].get("itad"), e["title"], country)
-        store_like = bool({"store", "giveaway"} & set(e.get("kinds") or {"store"})) or e["ids"].get("steam")
         if self.use_cheapshark and store_like:
             tasks["CheapShark"] = lambda: cheapshark_offers(e["title"], cur)
         results, status = self._run(tasks)
