@@ -1,5 +1,12 @@
 # Was ist neu in Lumen
 
+## 2.11.0
+- Aufgeräumt: Die Seitenleiste zeigt nur noch Start, Bibliothek, Preisvergleich, Wunschliste, Sammlungen und deine Plugins
+- Favoriten, Zuletzt gespielt, Noch nicht gespielt und die Stores sind jetzt Filter direkt in der Bibliothek
+- Plugin-Seiten sind kompakter: Wichtiges oben, alles Weitere in aufklappbaren Bereichen
+- RGB-Beleuchtung erkennt Lüfter-Anschlüsse ohne LED-Zahl (z. B. D_LED/JRAINBOW am Mainboard) und du stellst die Anzahl direkt in Lumen ein
+- Neu angeschlossene RGB-Geräte werden automatisch erkannt, dazu „Geräte neu einlesen“
+
 ## 2.10.0
 - Neues Plugin „RGB-Beleuchtung“: Lüfter, Grafikkarte, Mainboard, RAM und LED-Streifen in einem Look – über das kostenlose OpenRGB, ohne Hersteller-Software
 - 13 Vorlagen: Vice City (GTA-6-Look), Neon Nights, Night City, Arktis, Lumen, Matrix, Lagerfeuer, Ozean, Sunset Drive, Regenbogen, Reinweiß, Temperatur und Aus

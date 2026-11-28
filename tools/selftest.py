@@ -144,17 +144,22 @@ def _rgb_plugin():
             break
         time.sleep(0.2)
     assert rgb.connected, rgb.error
+    empty_before = len(rgb.empty_zones())
+    m.action("rgb", "zone", {"key": "zone:0:1", "value": 24})
+    empty_after = len(rgb.empty_zones())
     m.action("rgb", "preset", "rainbow")
     time.sleep(1.0)
     rgb.on_game_start(games[0])
     preset = rgb.game_preset
     time.sleep(0.3)
     sent = [x for x in fake_openrgb.LOG if x[1] == 1050]
+    bad = [x for x in fake_openrgb.LOG if x[1] == "leds_bad"]
     devs = [(d.name, d.leds) for d in rgb.devices]
     ui = m.ui("rgb")
     m.uninstall("rgb")
-    assert len(sent) > 10 and preset == "vicecity" and ui["ok"], (len(sent), preset)
-    return {"geraete": devs, "led_updates": len(sent), "spiel_vorlage": preset}
+    assert len(sent) > 10 and preset == "vicecity" and ui["ok"] and not bad, (len(sent), preset, len(bad))
+    assert empty_before == 2 and empty_after == 1, (empty_before, empty_after)
+    return {"geraete": devs, "led_updates": len(sent), "spiel_vorlage": preset, "leere_anschluesse": [empty_before, empty_after]}
 
 
 check("RGB-Plugin (OpenRGB-Testserver)", _rgb_plugin)

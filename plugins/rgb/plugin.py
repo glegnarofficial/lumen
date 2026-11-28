@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 HOST, PORT = "127.0.0.1", 6742
-PKT_COUNT, PKT_DATA, PKT_NAME, PKT_UPDATE_LEDS, PKT_CUSTOM_MODE = 0, 1, 50, 1050, 1100
+PKT_COUNT, PKT_DATA, PKT_NAME, PKT_LIST_UPDATED, PKT_RESIZE, PKT_UPDATE_LEDS, PKT_CUSTOM_MODE = 0, 1, 50, 100, 1000, 1050, 1100
 
 # id, Name, Beschreibung, Farben, Effekt, Tempo (0..1)
 PRESETS = [
@@ -92,8 +92,13 @@ class OpenRGBError(Exception):
 
 
 class Device:
-    def __init__(self, idx, name, kind, leds):
+    def __init__(self, idx, name, kind, leds, zones=None):
         self.idx, self.name, self.kind, self.leds = idx, name, kind, leds
+        self.zones = zones or []  # [{"idx", "name", "min", "max", "count"}]
+
+    @property
+    def resizable(self):
+        return [z for z in self.zones if z["max"] > z["min"]]
 
 
 DEVICE_TYPES = {0: "Mainboard", 1: "RAM", 2: "Grafikkarte", 3: "Kühler", 4: "LED-Streifen", 5: "Tastatur", 6: "Maus",
@@ -106,6 +111,7 @@ class OpenRGB:
         self.host, self.port = host, port
         self.sock: socket.socket | None = None
         self.lock = threading.Lock()
+        self.list_changed = False
 
     def connect(self):
         self.close()
@@ -148,6 +154,8 @@ class OpenRGB:
                 body = self._recv_exact(size) if size else b""
                 if rpid == pid:
                     return body
+                if rpid == PKT_LIST_UPDATED:
+                    self.list_changed = True
                 # andere Meldungen (z. B. „Geräteliste geändert“) überspringen
 
     def devices(self) -> list[Device]:
@@ -155,9 +163,16 @@ class OpenRGB:
         out = []
         for i in range(count):
             data = self._request(i, PKT_DATA)
-            name, kind, leds = parse_controller(data)
-            out.append(Device(i, name, DEVICE_TYPES.get(kind, "Gerät"), leds))
+            name, kind, leds, zones = parse_controller(data)
+            out.append(Device(i, name, DEVICE_TYPES.get(kind, "Gerät"), leds, zones))
         return out
+
+    def count(self):
+        return struct.unpack("<I", self._request(0, PKT_COUNT)[:4])[0]
+
+    def resize_zone(self, dev, zone, size):
+        with self.lock:
+            self._send(dev, PKT_RESIZE, struct.pack("<ii", int(zone), int(size)))
 
     def custom_mode(self, dev):
         with self.lock:
@@ -205,11 +220,14 @@ def parse_controller(data: bytes):
             o += 2 + 4 * nc
         zones = struct.unpack_from("<H", data, o)[0]
         o += 2
-        for _ in range(zones):
-            string()
+        zone_list = []
+        for zi in range(zones):
+            zname = string()
+            _ztype, zmin, zmax, zcount = struct.unpack_from("<iIII", data, o)
             o += 4 * 4  # type, leds_min, leds_max, leds_count
             ml = struct.unpack_from("<H", data, o)[0]
             o += 2 + ml
+            zone_list.append({"idx": zi, "name": zname, "min": zmin, "max": zmax, "count": zcount})
         leds = struct.unpack_from("<H", data, o)[0]
         o += 2
         for _ in range(leds):
@@ -218,9 +236,9 @@ def parse_controller(data: bytes):
         colors = struct.unpack_from("<H", data, o)[0]
         if colors != leds or o + 2 + 4 * colors != len(data):  # bei Protokoll 0 stehen die Farben ganz am Ende
             raise ValueError
-        return name, kind, colors
+        return name, kind, colors, zone_list
     except (struct.error, ValueError):
-        return (locals().get("name") or "Gerät"), kind, _leds_from_tail(data)
+        return (locals().get("name") or "Gerät"), kind, _leds_from_tail(data), []
 
 
 # --------------------------------------------------------------------------- Plugin
@@ -242,6 +260,7 @@ class RGBPlugin:
         self.game_preset = None      # aktive Vorlage durch ein laufendes Spiel
         self._stop = threading.Event()
         self._dirty = threading.Event()
+        self._paused = threading.Event()   # gesetzt = Effekte kurz anhalten (z. B. beim Ändern der LED-Zahl)
         self._gpu = (0.0, None)
         self._thread = threading.Thread(target=self._loop, daemon=True, name="lumen-rgb")
         self._thread.start()
@@ -283,6 +302,17 @@ class RGBPlugin:
             if was:
                 self.ctx.refresh()
             return False
+
+    def reload_devices(self):
+        self.devices = self.client.devices()
+        for d in self.enabled_devices():
+            self.client.custom_mode(d.idx)
+        self._dirty.set()
+        self.ctx.refresh()
+
+    def empty_zones(self):
+        """Anschlüsse (z. B. ARGB am Mainboard), deren LED-Zahl noch nicht eingestellt ist."""
+        return [(d, z) for d in self.devices for z in d.resizable if z["count"] == 0]
 
     def _gpu_temp(self):
         t, v = self._gpu
@@ -351,9 +381,22 @@ class RGBPlugin:
                 if not self.connected:
                     self._stop.wait(1)
                     continue
+            if self._paused.is_set():
+                self._stop.wait(0.1)
+                continue
+            now = time.time()
+            if self.client.list_changed or now - getattr(self, "_last_check", 0) > 20:
+                self._last_check = now
+                try:
+                    if self.client.list_changed or self.client.count() != len(self.devices):
+                        self.client.list_changed = False
+                        self.reload_devices()
+                except (OSError, OpenRGBError, struct.error):
+                    self.connected = False
+                    self.client.close()
+                    continue
             effect = self.current()[2]
             animated = effect in ANIMATED
-            now = time.time()
             if animated or self._dirty.is_set() or now - last_static > 5:
                 self._dirty.clear()
                 last_static = now
@@ -462,47 +505,62 @@ class RGBPlugin:
                                            {"label": "Webseite", "action": "website", "icon": "external"},
                                            {"label": "OpenRGB.exe auswählen …", "action": "pick_exe", "icon": "folder"}]})
 
+        empty = self.empty_zones() if self.connected else []
+        if empty:
+            blocks.append({"type": "notice", "tone": "warn", "title": "Anschluss ohne LED-Anzahl gefunden",
+                           "text": "An " + ", ".join(f"{z['name']} ({d.name})" for d, z in empty) +
+                                   " ist noch keine LED-Zahl eingestellt – dort hängen meist die RGB-Lüfter oder LED-Streifen. "
+                                   "Unter „Geräte & Anschlüsse“ die Anzahl eintragen (z. B. 3 Lüfter × 8 LEDs = 24). Lieber etwas zu viel als zu wenig."})
+
         active = self.ctx.get("preset", "lumen")
-        blocks.append({"type": "heading", "text": "Vorlagen", "sub": "Klick = sofort übernehmen"})
         blocks.append({"type": "presets", "action": "preset", "items": [
             {"id": p[0], "name": p[1], "sub": p[2], "colors": p[3] or ["#ff0000", "#ffee00", "#00ff66", "#00aaff", "#aa00ff"],
              "effect": dict(EFFECTS).get(p[4], p[4]), "active": active == p[0], "animated": p[4] in ANIMATED}
-            for p in PRESETS] + [{"id": "custom", "name": "Eigene Farben", "sub": "Unten selbst zusammenstellen",
+            for p in PRESETS] + [{"id": "custom", "name": "Eigene Farben", "sub": "Unter „Eigene Farben“ zusammenstellen",
                                   "colors": self.ctx.get("colors") or ["#8b7bff", "#5ad1ff"], "effect": dict(EFFECTS).get(self.ctx.get("effect", "wave")),
                                   "active": active == "custom", "animated": self.ctx.get("effect", "wave") in ANIMATED}]})
-
         blocks.append({"type": "slider", "key": "brightness", "label": "Helligkeit", "value": int(self.ctx.get("brightness", 100)), "min": 0, "max": 100, "unit": "%"})
-        blocks.append({"type": "slider", "key": "speed_override" if active != "custom" else "speed", "label": "Tempo",
-                       "value": int(speed * 100), "min": 0, "max": 100, "unit": "%", "hint": "Für Welle, Farbwechsel, Atmen, Flackern und Regenbogen."})
 
-        blocks.append({"type": "heading", "text": "Eigene Farben"})
-        blocks.append({"type": "colors", "key": "colors", "value": self.ctx.get("colors") or ["#8b7bff", "#5ad1ff"], "max": 6,
-                       "label": "Farben (1–6)"})
-        blocks.append({"type": "select", "key": "effect", "label": "Effekt", "value": self.ctx.get("effect", "wave"),
-                       "options": [{"value": k, "label": v} for k, v in EFFECTS]})
+        blocks.append({"type": "group", "id": "custom", "title": "Eigene Farben & Tempo", "icon": "palette", "collapsed": active != "custom",
+                       "sub": "Bis zu 6 Farben, Effekt und Geschwindigkeit", "blocks": [
+            {"type": "colors", "key": "colors", "value": self.ctx.get("colors") or ["#8b7bff", "#5ad1ff"], "max": 6, "label": "Farben (1–6)"},
+            {"type": "select", "key": "effect", "label": "Effekt", "value": self.ctx.get("effect", "wave"),
+             "options": [{"value": k, "label": v} for k, v in EFFECTS]},
+            {"type": "slider", "key": "speed_override" if active != "custom" else "speed", "label": "Tempo",
+             "value": int(speed * 100), "min": 0, "max": 100, "unit": "%", "hint": "Für Welle, Farbwechsel, Atmen, Flackern und Regenbogen."}]})
 
         opts = [{"value": "", "label": "– nicht ändern –"}] + [{"value": p[0], "label": p[1]} for p in PRESETS] + [{"value": "custom", "label": "Eigene Farben"}]
-        blocks.append({"type": "heading", "text": "Beim Spielen"})
-        blocks.append({"type": "toggle", "key": "match_game", "label": "Passende Vorlage zum Spiel", "value": bool(self.ctx.get("match_game", True)),
-                       "hint": "Z. B. GTA → Vice City, Cyberpunk → Night City, Minecraft → Matrix, Doom → Lagerfeuer."})
-        blocks.append({"type": "select", "key": "game_preset", "label": "Sonst beim Spielen", "value": self.ctx.get("game_preset") or "", "options": opts})
         per = self.ctx.get("per_game") or {}
         names = {g["id"]: g["name"] for g in self.ctx.games()}
+        game_blocks = [
+            {"type": "toggle", "key": "match_game", "label": "Passende Vorlage zum Spiel", "value": bool(self.ctx.get("match_game", True)),
+             "hint": "Z. B. GTA → Vice City, Cyberpunk → Night City, Minecraft → Matrix, Doom → Lagerfeuer."},
+            {"type": "select", "key": "game_preset", "label": "Sonst beim Spielen", "value": self.ctx.get("game_preset") or "", "options": opts}]
         if per:
-            blocks.append({"type": "list", "items": [
+            game_blocks.append({"type": "list", "items": [
                 {"title": names.get(gid, gid), "sub": "Eigene Farben" if pid == "custom" else PRESET.get(pid, ("", pid))[1],
                  "action": "remove_game", "payload": gid, "actionLabel": "Entfernen"} for gid, pid in per.items()]})
-        blocks.append({"type": "pair", "action": "add_game", "label": "Vorlage für Spiel",
-                       "fields": [{"key": "game", "placeholder": "Spiel wählen …",
-                                   "options": [{"value": g["id"], "label": g["name"]} for g in self.ctx.games() if g["id"] not in per]},
-                                  {"key": "preset", "placeholder": "Vorlage …", "options": opts[1:]}]})
+        game_blocks.append({"type": "pair", "action": "add_game", "label": "Vorlage für Spiel",
+                            "fields": [{"key": "game", "placeholder": "Spiel wählen …",
+                                        "options": [{"value": g["id"], "label": g["name"]} for g in self.ctx.games() if g["id"] not in per]},
+                                       {"key": "preset", "placeholder": "Vorlage …", "options": opts[1:]}]})
+        blocks.append({"type": "group", "id": "games", "title": "Beim Spielen", "icon": "gamepad", "collapsed": True,
+                       "sub": ("automatisch passend" if self.ctx.get("match_game", True) else "aus") + (f" · {len(per)} eigene" if per else ""),
+                       "blocks": game_blocks})
 
         if self.devices:
             off = set(self.ctx.get("devices_off") or [])
-            blocks.append({"type": "heading", "text": "Geräte", "sub": "Ausschalten, was Lumen nicht steuern soll (z. B. Tastatur)"})
-            blocks.append({"type": "list", "items": [
+            dev_blocks = [{"type": "list", "items": [
                 {"title": d.name, "sub": f"{d.kind} · {d.leds} LEDs", "switch": d.name not in off, "action": "device", "payload": d.name}
-                for d in self.devices]})
+                for d in self.devices]}]
+            for d in self.devices:
+                for z in d.resizable:
+                    dev_blocks.append({"type": "number", "key": f"zone:{d.idx}:{z['idx']}", "action": "zone",
+                                       "label": f"{z['name']} – {d.name}", "value": z["count"], "min": z["min"], "max": z["max"], "step": 1, "unit": "LEDs",
+                                       "hint": "Anschluss für RGB-Lüfter/LED-Streifen. Anzahl aller LEDs an diesem Anschluss (Lüfter × LEDs pro Lüfter)."})
+            dev_blocks.append({"type": "buttons", "items": [{"label": "Geräte neu einlesen", "action": "rescan", "icon": "refresh"}]})
+            blocks.append({"type": "group", "id": "devices", "title": "Geräte & Anschlüsse", "icon": "bulb", "collapsed": not empty,
+                           "sub": f"{len(self.devices)} Geräte · {sum(d.leds for d in self.devices)} LEDs", "blocks": dev_blocks})
         return blocks
 
     # ---- Aktionen
@@ -542,6 +600,30 @@ class RGBPlugin:
                         pass
             self._dirty.set()
             return {}
+        if name == "zone" and isinstance(payload, dict):
+            try:
+                _, dev, zone = str(payload.get("key")).split(":")
+                size = int(float(payload.get("value") or 0))
+                d = next(x for x in self.devices if x.idx == int(dev))
+                z = d.zones[int(zone)]
+                size = max(z["min"], min(z["max"], size))
+                self._paused.set()
+                time.sleep(0.15)  # laufendes Bild zu Ende senden lassen
+                try:
+                    self.client.resize_zone(d.idx, z["idx"], size)
+                    time.sleep(0.3)
+                    self.reload_devices()
+                finally:
+                    self._paused.clear()
+                return {"toast": f"{z['name']}: {size} LEDs"}
+            except (ValueError, StopIteration, IndexError, OSError, OpenRGBError) as exc:
+                return {"error": f"Konnte die LED-Zahl nicht setzen ({exc})"}
+        if name == "rescan":
+            try:
+                self.reload_devices()
+                return {"toast": f"{len(self.devices)} Geräte gefunden"}
+            except (OSError, OpenRGBError) as exc:
+                return {"error": str(exc)}
         if name == "add_game" and isinstance(payload, dict) and payload.get("game") and payload.get("preset"):
             per = dict(self.ctx.get("per_game") or {})
             per[str(payload["game"])] = str(payload["preset"])

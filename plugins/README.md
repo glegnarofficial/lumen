@@ -46,7 +46,8 @@ def create(ctx):
 `notice` (`title`, `text`, `tone`, `actions`), `heading` (`text`, `sub`), `text`, `toggle`, `select` (`options`),
 `number` (`min`, `max`, `step`, `unit`), `buttons` (`items` mit `label`, `action`, `payload`, `icon`, `primary`),
 `list` (`items` mit `title`, `sub`, `right`, `action`, `actionLabel` oder `switch`), `pair` (zwei Auswahlfelder + Knopf),
-`presets` (Kacheln mit `colors`, `effect`, `active`), `colors` (Farbwähler, `max`), `slider` (`min`, `max`, `unit`).
+`presets` (Kacheln mit `colors`, `effect`, `active`), `colors` (Farbwähler, `max`), `slider` (`min`, `max`, `unit`),
+`group` (aufklappbarer Bereich mit `id`, `title`, `sub`, `icon`, `collapsed`, `blocks`).
 Eingaben rufen `action("set", {"key": …, "value": …})` auf.
 
 **ctx** bietet: `get/set` (eigene Einstellungen), `toast`, `notify` (Windows-Benachrichtigung), `refresh`,

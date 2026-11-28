@@ -290,49 +290,52 @@ class FanPlugin:
                            "actions": [{"label": "Fan Control öffnen", "action": "open_fc", "icon": "external", "primary": True},
                                        {"label": "Profil-Datei auswählen …", "action": "pick_cfg", "icon": "folder"}]})
 
-        blocks.append({"type": "heading", "text": "Automatisch umschalten"})
-        blocks.append({"type": "toggle", "key": "auto", "label": "Beim Spielen Profil wechseln", "value": bool(self.ctx.get("auto", True)),
+        blocks.append({"type": "toggle", "key": "auto", "label": "Beim Spielen automatisch umschalten", "value": bool(self.ctx.get("auto", True)),
                        "hint": "Lumen erkennt laufende Spiele aus deiner Bibliothek – egal ob über Lumen oder direkt gestartet."})
         blocks.append({"type": "select", "key": "normal", "label": "Profil normal", "value": self.ctx.get("normal") or "", "options": options})
         blocks.append({"type": "select", "key": "game", "label": "Profil beim Spielen", "value": self.ctx.get("game") or "", "options": options})
-        blocks.append({"type": "number", "key": "delay", "label": "Zurückschalten nach", "value": int(self.ctx.get("delay", 30)),
-                       "min": 0, "max": 600, "step": 10, "unit": "Sek.", "hint": "Hält die Lüfter nach dem Spiel noch kurz oben, bis alles abgekühlt ist."})
         blocks.append({"type": "buttons", "items": [
             {"label": "Normal jetzt", "action": "apply", "payload": "normal", "icon": "moon"},
-            {"label": "Spielen jetzt", "action": "apply", "payload": "game", "icon": "bolt", "primary": True},
-            {"label": "Fan Control öffnen", "action": "open_fc", "icon": "external"},
-            {"label": "Profil-Ordner", "action": "open_dir", "icon": "folder"}]})
+            {"label": "Spielen jetzt", "action": "apply", "payload": "game", "icon": "bolt", "primary": True}]})
 
         # Profile pro Spiel
         per_game = self.ctx.get("per_game") or {}
         names = {g["id"]: g["name"] for g in self.ctx.games()}
-        blocks.append({"type": "heading", "text": "Eigenes Profil pro Spiel", "sub": "z. B. Vollgas für Cyberpunk, leise für Stardew Valley"})
+        inner = []
         if per_game:
-            blocks.append({"type": "list", "items": [
+            inner.append({"type": "list", "items": [
                 {"title": names.get(gid, gid), "sub": Path(cfg).stem, "action": "remove_game", "payload": gid, "actionLabel": "Entfernen"}
                 for gid, cfg in per_game.items()]})
-        blocks.append({"type": "pair", "action": "add_game", "label": "Hinzufügen",
-                       "fields": [{"key": "game", "placeholder": "Spiel wählen …",
-                                   "options": [{"value": g["id"], "label": g["name"]} for g in self.ctx.games() if g["id"] not in per_game]},
-                                  {"key": "cfg", "placeholder": "Profil …", "options": options[1:]}]})
+        inner.append({"type": "pair", "action": "add_game", "label": "Hinzufügen",
+                      "fields": [{"key": "game", "placeholder": "Spiel wählen …",
+                                  "options": [{"value": g["id"], "label": g["name"]} for g in self.ctx.games() if g["id"] not in per_game]},
+                                 {"key": "cfg", "placeholder": "Profil …", "options": options[1:]}]})
+        blocks.append({"type": "group", "id": "pergame", "title": "Eigenes Profil pro Spiel", "icon": "gamepad", "collapsed": True,
+                       "sub": f"{len(per_game)} Spiel{'e' if len(per_game) != 1 else ''} eingerichtet" if per_game else "z. B. Vollgas für Cyberpunk, leise für Stardew Valley",
+                       "blocks": inner})
 
-        # Extras
-        blocks.append({"type": "heading", "text": "Extras"})
-        blocks.append({"type": "number", "key": "alert", "label": "Warnen, wenn die Grafikkarte heißer wird als", "value": self.ctx.get("alert") or 0,
-                       "min": 0, "max": 100, "step": 1, "unit": "°C", "hint": "0 = aus. Windows-Benachrichtigung einmal pro Spiel." if gpu else
-                       "Braucht eine NVIDIA-Grafikkarte (nvidia-smi) – bei dir nicht gefunden."})
-        blocks.append({"type": "toggle", "key": "sensor", "label": "Sensor-Datei für Fan Control schreiben", "value": bool(self.ctx.get("sensor", False)),
-                       "hint": f"Ohne Profilwechsel: In Fan Control unter „+ → File“ diese Datei als Sensor wählen: {getattr(self, 'sensor_path', '')} "
-                               "(0 = normal, beim Spielen dein Boost-Wert). Mit „Mix → Max“ mit deiner Kurve kombinieren."})
+        # Erweitert
+        adv = [{"type": "number", "key": "delay", "label": "Zurückschalten nach", "value": int(self.ctx.get("delay", 30)),
+                "min": 0, "max": 600, "step": 10, "unit": "Sek.", "hint": "Hält die Lüfter nach dem Spiel noch kurz oben, bis alles abgekühlt ist."},
+               {"type": "number", "key": "alert", "label": "Warnen, wenn die Grafikkarte heißer wird als", "value": self.ctx.get("alert") or 0,
+                "min": 0, "max": 100, "step": 1, "unit": "°C", "hint": "0 = aus. Windows-Benachrichtigung einmal pro Spiel." if gpu else
+                "Braucht eine NVIDIA-Grafikkarte (nvidia-smi) – bei dir nicht gefunden."},
+               {"type": "toggle", "key": "sensor", "label": "Sensor-Datei für Fan Control schreiben", "value": bool(self.ctx.get("sensor", False)),
+                "hint": f"Ohne Profilwechsel: In Fan Control unter „+ → File“ diese Datei als Sensor wählen: {getattr(self, 'sensor_path', '')} "
+                        "(0 = normal, beim Spielen dein Boost-Wert). Mit „Mix → Max“ mit deiner Kurve kombinieren."}]
         if self.ctx.get("sensor", False):
-            blocks.append({"type": "number", "key": "boost", "label": "Boost-Wert beim Spielen", "value": int(self.ctx.get("boost", 100)),
-                           "min": 1, "max": 100, "step": 5, "unit": ""})
-        blocks.append({"type": "toggle", "key": "lhm", "label": "Temperaturen aus LibreHardwareMonitor", "value": bool(self.ctx.get("lhm", False)),
-                       "hint": "Zeigt CPU-Temperatur und alle Lüfter. In LibreHardwareMonitor „Options → Remote Web Server → Run“ einschalten."})
+            adv.append({"type": "number", "key": "boost", "label": "Boost-Wert beim Spielen", "value": int(self.ctx.get("boost", 100)),
+                        "min": 1, "max": 100, "step": 5, "unit": ""})
+        adv.append({"type": "toggle", "key": "lhm", "label": "Temperaturen aus LibreHardwareMonitor", "value": bool(self.ctx.get("lhm", False)),
+                    "hint": "Zeigt CPU-Temperatur und alle Lüfter. In LibreHardwareMonitor „Options → Remote Web Server → Run“ einschalten."})
         if lhm and lhm.get("error"):
-            blocks.append({"type": "text", "tone": "bad", "text": "LibreHardwareMonitor antwortet nicht auf localhost:8085 – läuft der Web-Server?"})
+            adv.append({"type": "text", "tone": "bad", "text": "LibreHardwareMonitor antwortet nicht auf localhost:8085 – läuft der Web-Server?"})
         elif lhm and lhm.get("fans"):
-            blocks.append({"type": "list", "items": [{"title": n, "right": v} for n, v in lhm["fans"]]})
+            adv.append({"type": "list", "items": [{"title": n, "right": v} for n, v in lhm["fans"]]})
+        adv.append({"type": "buttons", "items": [{"label": "Fan Control öffnen", "action": "open_fc", "icon": "external"},
+                                                 {"label": "Profil-Ordner", "action": "open_dir", "icon": "folder"}]})
+        blocks.append({"type": "group", "id": "advanced", "title": "Erweitert", "icon": "gear", "collapsed": True,
+                       "sub": "Verzögerung, Hitze-Warnung, Sensor-Datei, LibreHardwareMonitor", "blocks": adv})
         return blocks
 
     # ------------------------------------------------------------------ Aktionen

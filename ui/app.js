@@ -227,33 +227,40 @@ function renderNav() {
     <button class="nav-item ${state.view === id ? 'on' : ''}" data-view="${id}" title="${esc(label)}">
       ${lead}<span class="label">${esc(label)}</span><span class="n">${n}</span>
     </button>`;
-  let html = `<div class="nav-group">${item('home', 'Start', icon('home'), '')}</div>
-  <div class="nav-group"><div class="nav-label">Bibliothek</div>
-    ${item('all', 'Alle Spiele', icon('grid'), vis.length)}
-    ${item('favorites', 'Favoriten', icon('star'), vis.filter((g) => g.favorite).length)}
-    ${item('recent', 'Zuletzt gespielt', icon('clock'), vis.filter((g) => g.lastPlayed).length)}
-    ${item('backlog', 'Noch nicht gespielt', icon('gamepad'), vis.filter((g) => !g.lastPlayed && !g.playtime).length)}
-  </div>`;
-  const stores = Object.entries(SOURCES)
-    .map(([id, s]) => [id, s, vis.filter((g) => g.source === id).length])
-    .filter(([, , n]) => n > 0);
-  if (stores.length) {
-    html += `<div class="nav-group"><div class="nav-label">Stores</div>
-      ${stores.map(([id, s, n]) => item(id, s.label, `<span class="dot" style="--c:${s.color}"></span>`, n)).join('')}
-    </div>`;
-  }
-  html += `<div class="nav-group"><div class="nav-label nav-label-row">Sammlungen<button class="mini-add" data-new-col title="Neue Sammlung">${icon('plus')}</button></div>
-    ${collections.map((c) => item('col:' + c.id, c.name, icon('folder'), c.count)).join('') || '<div class="nav-empty">Rechtsklick auf ein Spiel → „Zu Sammlung“</div>'}
-  </div>`;
+  const libViews = ['all', 'favorites', 'recent', 'backlog', 'hidden', ...Object.keys(SOURCES)];
+  const libItem = item('all', 'Bibliothek', icon('grid'), vis.length).replace('nav-item ', `nav-item ${libViews.includes(state.view) ? 'on' : ''} `);
   const hits = wish.items.filter((w) => w.hit).length;
-  html += `<div class="nav-group"><div class="nav-label">Shop</div>${item('shop', 'Preisvergleich', icon('tag'), '')}${item('wishlist', 'Wunschliste', icon('heart'), hits ? `<span class="hit-badge">${hits}</span>` : (wish.keys.size || ''))}</div>`;
+  let html = `<div class="nav-group">
+    ${item('home', 'Start', icon('home'), '')}
+    ${libItem}
+    ${item('shop', 'Preisvergleich', icon('tag'), '')}
+    ${item('wishlist', 'Wunschliste', icon('heart'), hits ? `<span class="hit-badge">${hits}</span>` : (wish.keys.size || ''))}
+  </div>`;
+  html += `<div class="nav-group"><div class="nav-label nav-label-row">Sammlungen<button class="mini-add" data-new-col title="Neue Sammlung">${icon('plus')}</button></div>
+    ${collections.map((c) => item('col:' + c.id, c.name, icon('folder'), c.count)).join('')}
+  </div>`;
   const plugItems = (plug.data?.installed || []).filter((p) => p.enabled && p.loaded)
     .map((p) => item('plugin:' + p.id, p.name, icon(p.icon || 'plug'), plug.running.length && p.id === 'fancontrol' ? '<span class="live-dot" title="Spiel läuft"></span>' : '')).join('');
-  html += `<div class="nav-group"><div class="nav-label">Erweiterungen</div>${plugItems}${item('plugins', 'Plugins', icon('plug'), plugItems ? '' : '<span class="new-badge">Neu</span>')}</div>`;
-  const hidden = state.games.filter((g) => g.hidden).length;
-  if (hidden) html += `<div class="nav-group">${item('hidden', 'Ausgeblendet', icon('eyeOff'), hidden)}</div>`;
+  html += `<div class="nav-group"><div class="nav-label nav-label-row">Erweiterungen<button class="mini-add ${state.view === 'plugins' ? 'on' : ''}" data-view="plugins" title="Plugins verwalten">${icon('gear')}</button></div>
+    ${plugItems || item('plugins', 'Plugins entdecken', icon('plug'), '<span class="new-badge">Neu</span>')}</div>`;
   $('#nav').innerHTML = html;
   movePill();
+}
+
+function renderLibFilters(col) {
+  const box = $('#lib-filters');
+  if (col || state.query) { box.hidden = true; return; }
+  box.hidden = false;
+  const vis = state.games.filter((g) => !g.hidden);
+  const chip = (id, label, n, lead = '') => n || id === 'all' ? `<button class="lf ${state.view === id ? 'on' : ''}" data-view="${id}">${lead}${esc(label)}<span>${n}</span></button>` : '';
+  const stores = Object.entries(SOURCES).map(([id, s]) => [id, s, vis.filter((g) => g.source === id).length]).filter(([, , n]) => n > 0);
+  const hidden = state.games.filter((g) => g.hidden).length;
+  box.innerHTML = `<div class="lf-group">
+      ${chip('all', 'Alle', vis.length)}${chip('favorites', 'Favoriten', vis.filter((g) => g.favorite).length)}
+      ${chip('recent', 'Zuletzt gespielt', vis.filter((g) => g.lastPlayed).length)}${chip('backlog', 'Noch nicht gespielt', vis.filter((g) => !g.lastPlayed && !g.playtime).length)}
+    </div>
+    ${stores.length > 1 ? `<span class="lf-sep"></span><div class="lf-group">${stores.map(([id, s, n]) => chip(id, s.label, n, `<i class="dot" style="--c:${s.color}"></i>`)).join('')}</div>` : ''}
+    ${hidden ? `<span class="lf-sep"></span>${chip('hidden', 'Ausgeblendet', hidden, icon('eyeOff'))}` : ''}`;
 }
 
 function movePill() {
@@ -341,8 +348,9 @@ function render() {
 
   const col = state.view.startsWith('col:') ? collections.find((c) => 'col:' + c.id === state.view) : null;
   if (state.view.startsWith('col:') && !col) { state.view = 'all'; return render(); }
-  $('#grid-title').textContent = state.query ? `Ergebnisse für „${state.query}“` : col ? col.name : (VIEW_TITLES[state.view] || SOURCES[state.view]?.label || '');
+  $('#grid-title').textContent = state.query ? `Ergebnisse für „${state.query}“` : col ? col.name : 'Bibliothek';
   $('#col-tools').hidden = !col || !!state.query;
+  renderLibFilters(col);
   const total = list.reduce((a, g) => a + (g.playtime || 0), 0);
   $('#grid-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}${total >= 60 ? ` · ${fmtHours(total)} gespielt` : ''}` : '';
   $('#lib-sort').closest('.select').hidden = state.view === 'recent';
@@ -682,6 +690,7 @@ function toast(text, ic = 'play', error = false) {
 
 /* ======================================================================= Events */
 function bindEvents() {
+  $('#lib-filters').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b && b.dataset.view !== state.view) goView(b.dataset.view); });
   $('#nav').addEventListener('click', (e) => {
     if (e.target.closest('[data-new-col]')) { e.stopPropagation(); newCollection(); return; }
     const b = e.target.closest('[data-view]');
@@ -2036,7 +2045,7 @@ async function load() {
 }
 
 /* ======================================================================= Plugins */
-const plug = { data: null, loading: false, ui: {}, lastJson: {}, timer: null, running: [], busy: null };
+const plug = { data: null, loading: false, ui: {}, lastJson: {}, timer: null, running: [], busy: null, open: {}, cur: null };
 
 async function loadPlugins(refresh = false) {
   const res = await api('plugins_overview', refresh).catch(() => null);
@@ -2087,8 +2096,8 @@ function renderPluginPage(pid) {
   $('#plugins-body').innerHTML = `
     <div class="plug-page-head" style="--pc:${esc(p.color || 'var(--accent)')}">
       <div class="plug-ico lg">${icon(p.icon || 'plug')}</div>
-      <div><span class="eyebrow">Plugin</span><h1>${esc(p.name)}</h1><p>${esc(p.description || p.summary || '')}</p></div>
-      <button class="btn-ghost sm" data-view-go="plugins">${icon('plug')}Alle Plugins</button>
+      <div><h1>${esc(p.name)}</h1><p>${esc(p.summary || '')}</p></div>
+      <button class="icon-btn sm" data-view-go="plugins" title="Plugins verwalten">${icon('gear')}</button>
     </div>
     <div class="plug-blocks" id="plug-blocks"><div class="loading-row" style="padding:40px"><div class="spinner"></div>Lade …</div></div>`;
   plug.lastJson[pid] = null;
@@ -2107,6 +2116,7 @@ async function loadPluginUi(pid) {
   const focused = document.activeElement;
   if (focused && box.contains(focused) && focused.matches('input, select')) return; // nicht beim Tippen überschreiben
   plug.lastJson[pid] = json;
+  plug.cur = pid;
   box.innerHTML = res.ok ? res.blocks.map(pluginBlock).join('') : `<div class="plug-notice bad"><b>Das Plugin hat einen Fehler</b><p>${esc(res.error)}</p></div>`;
   box.dataset.pid = pid;
 }
@@ -2148,6 +2158,13 @@ function pluginBlock(b, i) {
       return `<form class="ppair" data-pair="${esc(b.action)}">${b.fields.map((f) => `<label class="bar-select"><select name="${esc(f.key)}" required>
         <option value="">${esc(f.placeholder || '')}</option>${f.options.map((o) => opt(o, '')).join('')}</select></label>`).join('')}
         <button type="submit" class="btn-primary sm">${icon('plus')}${esc(b.label || 'Hinzufügen')}</button></form>`;
+    case 'group': {
+      const key = plug.cur + ':' + b.id;
+      const open = plug.open[key] ?? !b.collapsed;
+      return `<div class="pgroup ${open ? 'open' : ''}" data-gkey="${esc(key)}">
+        <button type="button" class="pgroup-head" data-gtoggle>${b.icon ? icon(b.icon) : ''}<b>${esc(b.title)}</b>${b.sub ? `<span>${esc(b.sub)}</span>` : ''}<i class="chev">▾</i></button>
+        <div class="pgroup-body"><div>${(b.blocks || []).map(pluginBlock).join('')}</div></div></div>`;
+    }
     case 'presets':
       return `<div class="ppresets">${b.items.map((x) => `
         <button type="button" class="ppreset ${x.active ? 'on' : ''} ${x.animated ? 'anim' : ''}" data-pa="${esc(b.action)}" data-payload='${esc(JSON.stringify(x.id))}'>
@@ -2221,6 +2238,8 @@ function bindPluginEvents() {
       renderNav(); renderPlugins();
       return;
     }
+    const gt = t('[data-gtoggle]');
+    if (gt) { const g = gt.parentElement; const on = !g.classList.contains('open'); g.classList.toggle('open', on); plug.open[g.dataset.gkey] = on; return; }
     const pid = $('#plug-blocks')?.dataset.pid;
     if (!pid) return;
     const pa = t('[data-pa]');
@@ -2394,7 +2413,7 @@ const Mock = (() => {
     plugin_enable: (id, on) => { mockPlugInst[id].enabled = on; return wait({ ok: true, ...mockPlug() }); },
     plugin_ui: (id) => wait({ ok: true, blocks: id === 'rgb' ? mockRgbUi() : mockFanUi() }),
     plugin_action: (id, name, p) => {
-      if (id === 'rgb') { if (name === 'preset') mockRgb.preset = p; if (name === 'set') { mockRgb[p.key] = p.value; if (p.key === 'colors' || p.key === 'effect') mockRgb.preset = 'custom'; } if (name === 'device') mockRgb.off[p] = !mockRgb.off[p]; return wait({ ok: true }); }
+      if (id === 'rgb') { if (name === 'preset') mockRgb.preset = p; if (name === 'set') { mockRgb[p.key] = p.value; if (p.key === 'colors' || p.key === 'effect') mockRgb.preset = 'custom'; } if (name === 'device') mockRgb.off[p] = !mockRgb.off[p]; if (name === 'zone') mockRgb.zones = p.value; return wait({ ok: true }); }
       if (name === 'set') mockPlugState.s[p.key] = p.value; if (name === 'add_game') mockPlugState.s.per[p.game] = p.cfg; if (name === 'remove_game') delete mockPlugState.s.per[p]; return wait({ ok: true, toast: name === 'apply' ? 'Profil aktiv' : undefined }); },
     running_games: () => wait(['steam:1']),
     deals_sources: () => wait(mockSrc),
@@ -2455,19 +2474,21 @@ function mockRgbUi() {
   return [
     { type: 'status', items: [{ label: 'OpenRGB', value: 'verbunden', sub: '5 Geräte · 73 LEDs', tone: 'ok', icon: 'bulb' }, { label: 'Aktive Beleuchtung', value: cur ? cur[1] : 'Eigene Farben', sub: cur ? cur[4] : 'Welle', icon: 'palette', swatch: cur ? cur[3] : R.colors },
       { label: 'Gerade im Spiel', value: '–', sub: 'Lumen erkennt das automatisch', tone: 'muted', icon: 'gamepad' }] },
-    { type: 'heading', text: 'Vorlagen', sub: 'Klick = sofort übernehmen' },
-    { type: 'presets', action: 'preset', items: [...mockPresets.map((p) => ({ id: p[0], name: p[1], sub: p[2], colors: p[3], effect: p[4], active: R.preset === p[0], animated: !!p[5] })), { id: 'custom', name: 'Eigene Farben', sub: 'Unten selbst zusammenstellen', colors: R.colors, effect: 'Welle', active: R.preset === 'custom', animated: true }] },
+    ...(R.zones ? [] : [{ type: 'notice', tone: 'warn', title: 'Anschluss ohne LED-Anzahl gefunden', text: 'An D_LED1 (B550 GAMING X V2), D_LED2 (B550 GAMING X V2) ist noch keine LED-Zahl eingestellt – dort hängen meist die RGB-Lüfter oder LED-Streifen. Unter „Geräte & Anschlüsse“ die Anzahl eintragen (z. B. 3 Lüfter × 8 LEDs = 24).' }]),
+    { type: 'presets', action: 'preset', items: [...mockPresets.map((p) => ({ id: p[0], name: p[1], sub: p[2], colors: p[3], effect: p[4], active: R.preset === p[0], animated: !!p[5] })), { id: 'custom', name: 'Eigene Farben', sub: 'Unter „Eigene Farben“ zusammenstellen', colors: R.colors, effect: 'Welle', active: R.preset === 'custom', animated: true }] },
     { type: 'slider', key: 'brightness', label: 'Helligkeit', value: R.brightness, min: 0, max: 100, unit: '%' },
-    { type: 'slider', key: 'speed_override', label: 'Tempo', value: R.speed_override, min: 0, max: 100, unit: '%', hint: 'Für Welle, Farbwechsel, Atmen, Flackern und Regenbogen.' },
-    { type: 'heading', text: 'Eigene Farben' },
-    { type: 'colors', key: 'colors', value: R.colors, max: 6, label: 'Farben (1–6)' },
-    { type: 'select', key: 'effect', label: 'Effekt', value: R.effect, options: [['static', 'Statisch'], ['gradient', 'Verlauf'], ['wave', 'Welle'], ['cycle', 'Farbwechsel'], ['breathe', 'Atmen'], ['fire', 'Flackern'], ['rainbow', 'Regenbogen'], ['temp', 'Temperatur (GPU)']].map(([value, label]) => ({ value, label })) },
-    { type: 'heading', text: 'Beim Spielen' },
-    { type: 'toggle', key: 'match_game', label: 'Passende Vorlage zum Spiel', value: true, hint: 'Z. B. GTA → Vice City, Cyberpunk → Night City, Minecraft → Matrix, Doom → Lagerfeuer.' },
-    { type: 'select', key: 'game_preset', label: 'Sonst beim Spielen', value: '', options: opts },
-    { type: 'pair', action: 'add_game', label: 'Vorlage für Spiel', fields: [{ key: 'game', placeholder: 'Spiel wählen …', options: mockGames.slice(0, 8).map((g) => ({ value: g.id, label: g.name })) }, { key: 'preset', placeholder: 'Vorlage …', options: opts.slice(1) }] },
-    { type: 'heading', text: 'Geräte', sub: 'Ausschalten, was Lumen nicht steuern soll (z. B. Tastatur)' },
-    { type: 'list', items: devs.map(([n, k, l]) => ({ title: n, sub: `${k} · ${l} LEDs`, switch: !R.off[n], action: 'device', payload: n })) },
+    { type: 'group', id: 'custom', title: 'Eigene Farben & Tempo', icon: 'palette', collapsed: R.preset !== 'custom', sub: 'Bis zu 6 Farben, Effekt und Geschwindigkeit', blocks: [
+      { type: 'colors', key: 'colors', value: R.colors, max: 6, label: 'Farben (1–6)' },
+      { type: 'select', key: 'effect', label: 'Effekt', value: R.effect, options: [['static', 'Statisch'], ['gradient', 'Verlauf'], ['wave', 'Welle'], ['cycle', 'Farbwechsel'], ['breathe', 'Atmen'], ['fire', 'Flackern'], ['rainbow', 'Regenbogen'], ['temp', 'Temperatur (GPU)']].map(([value, label]) => ({ value, label })) },
+      { type: 'slider', key: 'speed_override', label: 'Tempo', value: R.speed_override, min: 0, max: 100, unit: '%' }] },
+    { type: 'group', id: 'games', title: 'Beim Spielen', icon: 'gamepad', collapsed: true, sub: 'automatisch passend', blocks: [
+      { type: 'toggle', key: 'match_game', label: 'Passende Vorlage zum Spiel', value: true, hint: 'Z. B. GTA → Vice City, Cyberpunk → Night City.' },
+      { type: 'select', key: 'game_preset', label: 'Sonst beim Spielen', value: '', options: opts }] },
+    { type: 'group', id: 'devices', title: 'Geräte & Anschlüsse', icon: 'bulb', collapsed: !!R.zones, sub: '5 Geräte · 73 LEDs', blocks: [
+      { type: 'list', items: devs.map(([n, k, l]) => ({ title: n, sub: `${k} · ${l} LEDs`, switch: !R.off[n], action: 'device', payload: n })) },
+      { type: 'number', key: 'zone:0:1', action: 'zone', label: 'D_LED1 – B550 GAMING X V2', value: R.zones || 0, min: 0, max: 240, unit: 'LEDs', hint: 'Anzahl aller LEDs an diesem Anschluss (Lüfter × LEDs pro Lüfter).' },
+      { type: 'number', key: 'zone:0:2', action: 'zone', label: 'D_LED2 – B550 GAMING X V2', value: 0, min: 0, max: 240, unit: 'LEDs' },
+      { type: 'buttons', items: [{ label: 'Geräte neu einlesen', action: 'rescan', icon: 'refresh' }] }] },
   ];
 }
 function mockFanUi() {
@@ -2475,19 +2496,17 @@ function mockFanUi() {
   return [
     { type: 'status', items: [{ label: 'Fan Control', value: 'läuft', tone: 'ok', icon: 'fan' }, { label: 'Aktives Profil', value: 'Spielen', sub: 'für Cyberpunk 2077', icon: 'layers' },
       { label: 'Gerade im Spiel', value: 'Cyberpunk 2077', tone: 'ok', icon: 'gamepad' }, { label: 'Grafikkarte', value: '71 °C', sub: 'Lüfter 54 % · Last 97 %', tone: 'ok', icon: 'thermo', meter: 68 }] },
-    { type: 'heading', text: 'Automatisch umschalten' },
-    { type: 'toggle', key: 'auto', label: 'Beim Spielen Profil wechseln', value: S.auto, hint: 'Lumen erkennt laufende Spiele aus deiner Bibliothek – egal ob über Lumen oder direkt gestartet.' },
+    { type: 'toggle', key: 'auto', label: 'Beim Spielen automatisch umschalten', value: S.auto, hint: 'Lumen erkennt laufende Spiele aus deiner Bibliothek – egal ob über Lumen oder direkt gestartet.' },
     { type: 'select', key: 'normal', label: 'Profil normal', value: S.normal, options: opts },
     { type: 'select', key: 'game', label: 'Profil beim Spielen', value: S.game, options: opts },
-    { type: 'number', key: 'delay', label: 'Zurückschalten nach', value: S.delay, min: 0, max: 600, step: 10, unit: 'Sek.', hint: 'Hält die Lüfter nach dem Spiel noch kurz oben, bis alles abgekühlt ist.' },
-    { type: 'buttons', items: [{ label: 'Normal jetzt', action: 'apply', payload: 'normal', icon: 'moon' }, { label: 'Spielen jetzt', action: 'apply', payload: 'game', icon: 'bolt', primary: true }, { label: 'Fan Control öffnen', action: 'open_fc', icon: 'external' }, { label: 'Profil-Ordner', action: 'open_dir', icon: 'folder' }] },
-    { type: 'heading', text: 'Eigenes Profil pro Spiel', sub: 'z. B. Vollgas für Cyberpunk, leise für Stardew Valley' },
-    ...(Object.keys(S.per).length ? [{ type: 'list', items: Object.entries(S.per).map(([g, c]) => ({ title: (mockGames.find((x) => x.id === g) || {}).name || g, sub: c.split('\\').pop().replace('.json', ''), action: 'remove_game', payload: g, actionLabel: 'Entfernen' })) }] : []),
-    { type: 'pair', action: 'add_game', label: 'Hinzufügen', fields: [{ key: 'game', placeholder: 'Spiel wählen …', options: mockGames.slice(0, 8).map((g) => ({ value: g.id, label: g.name })) }, { key: 'cfg', placeholder: 'Profil …', options: opts.slice(1) }] },
-    { type: 'heading', text: 'Extras' },
-    { type: 'number', key: 'alert', label: 'Warnen, wenn die Grafikkarte heißer wird als', value: S.alert, min: 0, max: 100, unit: '°C', hint: '0 = aus. Windows-Benachrichtigung einmal pro Spiel.' },
-    { type: 'toggle', key: 'sensor', label: 'Sensor-Datei für Fan Control schreiben', value: !!S.sensor, hint: 'Ohne Profilwechsel: In Fan Control unter „+ → File“ diese Datei als Sensor wählen.' },
-    { type: 'toggle', key: 'lhm', label: 'Temperaturen aus LibreHardwareMonitor', value: !!S.lhm, hint: 'Zeigt CPU-Temperatur und alle Lüfter.' },
+    { type: 'buttons', items: [{ label: 'Normal jetzt', action: 'apply', payload: 'normal', icon: 'moon' }, { label: 'Spielen jetzt', action: 'apply', payload: 'game', icon: 'bolt', primary: true }] },
+    { type: 'group', id: 'pergame', title: 'Eigenes Profil pro Spiel', icon: 'gamepad', collapsed: true, sub: 'z. B. Vollgas für Cyberpunk, leise für Stardew Valley', blocks: [
+      { type: 'pair', action: 'add_game', label: 'Hinzufügen', fields: [{ key: 'game', placeholder: 'Spiel wählen …', options: mockGames.slice(0, 8).map((g) => ({ value: g.id, label: g.name })) }, { key: 'cfg', placeholder: 'Profil …', options: opts.slice(1) }] }] },
+    { type: 'group', id: 'advanced', title: 'Erweitert', icon: 'gear', collapsed: true, sub: 'Verzögerung, Hitze-Warnung, Sensor-Datei, LibreHardwareMonitor', blocks: [
+      { type: 'number', key: 'delay', label: 'Zurückschalten nach', value: S.delay, min: 0, max: 600, step: 10, unit: 'Sek.', hint: 'Hält die Lüfter nach dem Spiel noch kurz oben.' },
+      { type: 'number', key: 'alert', label: 'Warnen, wenn die Grafikkarte heißer wird als', value: S.alert, min: 0, max: 100, unit: '°C', hint: '0 = aus.' },
+      { type: 'toggle', key: 'sensor', label: 'Sensor-Datei für Fan Control schreiben', value: !!S.sensor, hint: 'Ohne Profilwechsel.' },
+      { type: 'buttons', items: [{ label: 'Fan Control öffnen', action: 'open_fc', icon: 'external' }, { label: 'Profil-Ordner', action: 'open_dir', icon: 'folder' }] }] },
   ];
 }
 var mockSrc = [['steam', 'Steam', 'shops', 'Preise, Angebote, Bewertungen'], ['gog', 'GOG', 'shops', 'DRM-freie Spiele, Angebote'], ['epic', 'Epic', 'shops', 'Gratis-Aktionen der Woche'],

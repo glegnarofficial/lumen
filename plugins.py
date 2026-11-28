@@ -345,8 +345,22 @@ class PluginManager:
         return True
 
     # ---- Laden
+    def _update_from_bundle(self, pid):
+        """Nach einem Lumen-Update: beigelegte neuere Plugin-Version übernehmen (eigene Daten bleiben)."""
+        mine, bundled = self.manifest(pid), self.manifest(pid, BUNDLED_DIR)
+        if not (mine and bundled) or parse_version(bundled.get("version")) <= parse_version(mine.get("version")):
+            return
+        try:
+            for f in (BUNDLED_DIR / pid).iterdir():
+                if f.is_file():
+                    shutil.copy2(f, self.root / pid / f.name)
+        except OSError:
+            traceback.print_exc()
+
     def load_all(self):
         self.root.mkdir(parents=True, exist_ok=True)
+        for pid in self.installed_ids():
+            self._update_from_bundle(pid)
         for pid in self.installed_ids():
             if self.plugin_state(pid).get("enabled", True):
                 self.load(pid)
