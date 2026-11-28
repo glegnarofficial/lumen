@@ -782,3 +782,12 @@ body.couch .detail-body { padding: 0 90px 90px; }
 body.couch .btn-play { height: 64px; font-size: 19px; padding: 0 42px 0 34px; }
 body.couch .section-head .size-ctl, body.couch .section-head .view-seg, body.couch .section-head .select, body.couch .col-tools { display: none !important; }
 body.couch .toasts { bottom: 70px; }
+
+.settings-card { width: min(560px, 100%); }
+.set-tabs { display: flex; gap: 4px; margin: 14px 0 18px; padding: 4px; border-radius: 12px; background: var(--raise); border: 1px solid var(--line); }
+.set-tabs button { flex: 1; height: 34px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted); transition: background .15s, color .15s; }
+.set-tabs button:hover { color: var(--text); }
+.set-tabs button.on { background: var(--raise-2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.set-pane { min-height: 300px; animation: fade .2s ease; }
+.set-pane .check:first-child { margin-top: 0; }
+.set-pane .data-row { margin-top: 18px; }

@@ -244,7 +244,14 @@
       <button type="button" class="icon-btn modal-close" data-close><span data-icon="close"></span></button>
       <h2>Einstellungen</h2>
       <p class="muted" id="set-version"></p>
-      <p class="muted section-gap first">Allgemein</p>
+      <div class="set-tabs" id="set-tabs">
+        <button type="button" data-tab="general" class="on">Allgemein</button>
+        <button type="button" data-tab="images">Cover</button>
+        <button type="button" data-tab="pc">Dein PC</button>
+        <button type="button" data-tab="prices">Preise</button>
+        <button type="button" data-tab="data">Daten</button>
+      </div>
+      <div class="set-pane" data-pane="general">
       <label class="check">
         <input type="checkbox" id="set-min">
         <span><b>Beim Spielstart minimieren</b><br>Lumen geht aus dem Weg, sobald ein Spiel startet.</span>
@@ -263,12 +270,8 @@
       </label>
       <div class="accent-row"><span>Akzentfarbe</span><div class="swatches" id="swatches"></div></div>
       <p class="hint" style="margin-top:12px">Tastenkürzel anzeigen: <kbd>?</kbd> · Xbox-/PlayStation-Controller werden unterstützt.</p>
-      <div class="data-row">
-        <span>Daten sichern</span>
-        <button type="button" class="btn-ghost sm" id="data-export"><span data-icon="download"></span>Exportieren</button>
-        <button type="button" class="btn-ghost sm" id="data-import"><span data-icon="folder"></span>Wiederherstellen</button>
       </div>
-      <p class="muted section-gap">Cover &amp; Bilder</p>
+      <div class="set-pane" data-pane="images" hidden>
       <label class="field">
         <span>SteamGridDB API-Key <em>(optional, kostenlos – findet Cover für fast jedes Spiel)</em></span>
         <input id="set-sgdb" type="password" placeholder="Key hier einfügen" autocomplete="off" spellcheck="false">
@@ -276,7 +279,9 @@
       <p class="hint">Ohne Key nutzt Lumen den Steam-Bildcache auf deinem PC, die Steam- und GOG-Datenbank.
         Mit Key kommen Community-Cover für Epic-, Ubisoft- und eigene Spiele dazu.
         <button type="button" class="link-btn" id="set-sgdb-howto">Key holen</button></p>
-      <p class="muted section-gap">Dein PC <em class="hint">(automatisch erkannt – unten nur ausfüllen, falls etwas falsch ist)</em></p>
+      </div>
+      <div class="set-pane" data-pane="pc" hidden>
+        <p class="hint" style="margin-bottom:12px">Wird automatisch erkannt. Unten nur ausfüllen, falls etwas falsch ist – z. B. bei Laptops mit zwei Grafikchips.</p>
       <div class="sys-box" id="sys-box"></div>
       <div class="sys-grid">
         <label class="field"><span>Grafikkarte</span><input id="sys-gpu" type="text" placeholder="z. B. RTX 3070" autocomplete="off" spellcheck="false"></label>
@@ -284,7 +289,8 @@
         <label class="field"><span>RAM (GB)</span><input id="sys-ram" type="number" min="1" placeholder="16"></label>
       </div>
       <button type="button" class="link-btn" id="sys-redetect">Hardware neu erkennen</button>
-      <p class="muted section-gap">Preisvergleich</p>
+      </div>
+      <div class="set-pane" data-pane="prices" hidden>
       <label class="field">
         <span>Land / Währung</span>
         <select id="set-country">
@@ -306,6 +312,15 @@
         <input type="checkbox" id="set-cs">
         <span><b>Zusätzliche Shops über CheapShark</b><br>Preise werden aus US-Dollar umgerechnet und mit ≈ markiert – nur als grobe Orientierung.</span>
       </label>
+      </div>
+      <div class="set-pane" data-pane="data" hidden>
+        <p class="hint">Sichert Bibliothek-Einstellungen, Favoriten, Sammlungen, Wunschliste, eigene Spiele und Einstellungen in eine Datei – praktisch vor einer Neuinstallation oder für einen zweiten PC.</p>
+      <div class="data-row">
+        <span>Daten sichern</span>
+        <button type="button" class="btn-ghost sm" id="data-export"><span data-icon="download"></span>Exportieren</button>
+        <button type="button" class="btn-ghost sm" id="data-import"><span data-icon="folder"></span>Wiederherstellen</button>
+      </div>
+      </div>
       <div class="settings-error" id="set-error" hidden></div>
       <div class="settings-actions">
         <button type="button" class="btn-ghost" data-close>Abbrechen</button>

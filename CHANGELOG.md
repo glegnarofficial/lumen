@@ -1,5 +1,10 @@
 # Was ist neu in Lumen
 
+## 2.5.0
+- Einstellungen in Reiter aufgeteilt: Allgemein, Cover, Dein PC, Preise, Daten
+- Links wie „ändern“ öffnen direkt den passenden Reiter
+- Willkommens-Fenster beim ersten Start mit den wichtigsten Tipps
+
 ## 2.4.1
 - Oberfläche wird über einen festen Pfad geladen – zuverlässig auch beim Autostart und nach Updates
 

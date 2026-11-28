@@ -701,6 +701,11 @@ function bindEvents() {
   $('#btn-settings').onclick = openSettings;
   $('#settings-form').addEventListener('submit', (e) => { e.preventDefault(); saveSettings(); });
   $('#set-howto').onclick = () => api('open_url', 'https://docs.isthereanydeal.com/');
+  $('#set-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    showSettingsTab(b.dataset.tab);
+  });
   $('#swatches').addEventListener('click', (e) => {
     const b = e.target.closest('[data-accent]');
     if (!b) return;
@@ -745,7 +750,7 @@ function bindEvents() {
   $('#d-more').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(findGame(state.detail), r.left, r.bottom + 8); };
   $('#detail').addEventListener('mousedown', (e) => { if (e.target.classList.contains('detail-shade') || e.target.id === 'detail') closeDetail(); });
   $('#detail').addEventListener('click', (e) => {
-    if (e.target.closest('[data-open-settings]')) { openSettings(); return; }
+    if (e.target.closest('[data-open-settings]')) { openSettings('pc'); return; }
     const n = e.target.closest('.news-item[data-url]');
     if (n) api('open_url', n.dataset.url);
   });
@@ -891,7 +896,7 @@ function perfPanel(p, system) {
   return `<div class="perf-panel" style="--c:${PERF_COLORS[p.level]}">
     <div class="perf-head"><span class="perf-dot"></span><div><b>${esc(p.title)}</b><span>${esc(p.text)}</span></div><span class="perf-est">Schätzung</span></div>
     ${p.level !== 'unknown' || p.parts.some((x) => x.min || x.rec) ? `<div class="perf-rows">${rows}<div class="perf-legend"><span><i></i>Mindestanforderung</span><span><i class="rec"></i>Empfohlen</span><span>Balken = dein PC</span></div></div>` : ''}
-    <div class="perf-sys">${icon('cpu')}<span>Dein PC: ${sysLine}</span><button type="button" class="link-btn" data-open-settings>Ändern</button>${p.storage ? `<span class="perf-storage">Speicher: ${esc(p.storage)}</span>` : ''}</div>
+    <div class="perf-sys">${icon('cpu')}<span>Dein PC: ${sysLine}</span><button type="button" class="link-btn" data-open-settings="pc">Ändern</button>${p.storage ? `<span class="perf-storage">Speicher: ${esc(p.storage)}</span>` : ''}</div>
   </div>`;
 }
 
@@ -1030,7 +1035,7 @@ function renderSources() {
   });
   const sp = state.system?.profile;
   $('#sources').innerHTML = `<span>Quellen:</span>${parts.join('')}<span>· Preise in ${esc(s.currency)}</span>` +
-    (sp ? `<span class="sys-line">${icon('cpu')}${esc(sp.gpu || 'GPU ?')} · ${esc((sp.cpu || 'CPU ?').replace(/\s*\d+-Core Processor/i, ''))} · ${sp.ram_gb || '?'} GB <button class="link-btn" type="button" data-open-settings>ändern</button></span>` : '');
+    (sp ? `<span class="sys-line">${icon('cpu')}${esc(sp.gpu || 'GPU ?')} · ${esc((sp.cpu || 'CPU ?').replace(/\s*\d+-Core Processor/i, ''))} · ${sp.ram_gb || '?'} GB <button class="link-btn" type="button" data-open-settings="pc">ändern</button></span>` : '');
 }
 
 function renderShop() {
@@ -1239,7 +1244,7 @@ function bindShopEvents() {
     shop.f.scope = b.dataset.scope; runSearch();
   });
   $('#shop').addEventListener('click', (e) => {
-    if (e.target.closest('[data-open-settings]')) { openSettings(); return; }
+    if (e.target.closest('[data-open-settings]')) { openSettings(e.target.closest('[data-open-settings]').dataset.openSettings || 'prices'); return; }
     const h = e.target.closest('[data-wish]');
     if (h) { e.stopPropagation(); toggleWish(h.dataset.wish, h); return; }
     const c = e.target.closest('[data-deal]');
@@ -1253,12 +1258,17 @@ function bindShopEvents() {
     const b = e.target.closest('[data-url]');
     if (b) api('open_url', b.dataset.url);
   });
-  $('#deal-modal').addEventListener('click', (e) => { if (e.target.closest('[data-open-settings]')) openSettings(); });
+  $('#deal-modal').addEventListener('click', (e) => { if (e.target.closest('[data-open-settings]')) openSettings('pc'); });
   $('#dm-wish').onclick = () => toggleWish($('#deal-modal').dataset.key, $('#dm-wish'));
 }
 
 /* ======================================================================= Einstellungen & Modals */
-async function openSettings() {
+function showSettingsTab(tab) {
+  document.querySelectorAll('#set-tabs [data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('.set-pane').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+}
+
+async function openSettings(tab) {
   const s = await ensureSettings();
   $('#set-country').value = s.country || 'DE';
   $('#set-key').value = s.itadKey || '';
@@ -1274,6 +1284,7 @@ async function openSettings() {
   const o = state.system?.override || {};
   $('#sys-gpu').value = o.gpu || ''; $('#sys-cpu').value = o.cpu || ''; $('#sys-ram').value = o.ram_gb || '';
   $('#set-error').hidden = true;
+  showSettingsTab(typeof tab === 'string' ? tab : 'general');
   showEl($('#settings-modal'));
 }
 
@@ -1286,7 +1297,12 @@ async function saveSettings() {
   if (JSON.stringify(sysRes.override || {}) !== before) { for (const k in perfCache) delete perfCache[k]; }
   const res = await api('save_settings', { itadKey: $('#set-key').value, sgdbKey: $('#set-sgdb').value, country: $('#set-country').value, cheapshark: $('#set-cs').checked, minimizeOnLaunch: $('#set-min').checked, notifications: $('#set-notify').checked, notifyFree: $('#set-free').checked, autostart: $('#set-auto').checked });
   btn.disabled = false; btn.textContent = 'Speichern';
-  if (!res.ok) { $('#set-error').textContent = res.error; $('#set-error').hidden = false; return; }
+  if (!res.ok) {
+    $('#set-error').textContent = res.error; $('#set-error').hidden = false;
+    showSettingsTab(/SteamGridDB/.test(res.error) ? 'images' : 'prices');
+    $('#set-error').hidden = false;
+    return;
+  }
   state.settings = res;
   shop.status = {};
   closeModal($('#settings-modal'));
@@ -1618,8 +1634,27 @@ function stepShot(d) { lb.i = (lb.i + d + lb.list.length) % lb.list.length; show
 function changesHtml(changes) {
   return (changes || []).map(([ver, points]) => `<div class="news-ver"><b>Version ${esc(ver)}</b><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('');
 }
+function showWelcome() {
+  const vis = state.games.filter((g) => !g.hidden);
+  const stores = [...new Set(vis.map((g) => (SOURCES[g.source] || SOURCES.manual).label))];
+  $('#news-title').textContent = 'Willkommen bei Lumen';
+  $('#news-list').innerHTML = `
+    <div class="news-ver"><b>${vis.length ? `${vis.length} Spiele gefunden` : 'Noch keine Spiele gefunden'}</b><ul>
+      <li>${stores.length ? `Aus ${esc(stores.join(', '))} – Cover laden im Hintergrund nach.` : 'Über das + unten links kannst du jede .exe hinzufügen.'}</li></ul></div>
+    <div class="news-ver"><b>Gut zu wissen</b><ul>
+      <li><kbd>Strg K</kbd> sucht, <kbd>F11</kbd> startet den Großbild-Modus, <kbd>?</kbd> zeigt alle Tastenkürzel</li>
+      <li>Fenster an den Rand ziehen zum Andocken, an den oberen Rand für Vollbild</li>
+      <li>Im Preisvergleich auf das Herz tippen – die Wunschliste meldet Preisstürze</li></ul></div>
+    <div class="news-ver"><b>Optional (kostenlos)</b><ul>
+      <li><button type="button" class="link-btn" data-welcome-tab="images">SteamGridDB-Key</button> für Cover zu wirklich jedem Spiel</li>
+      <li><button type="button" class="link-btn" data-welcome-tab="prices">IsThereAnyDeal-Key</button> für 50+ weitere Shops mit Euro-Preisen</li></ul></div>`;
+  $('#news-list').querySelectorAll('[data-welcome-tab]').forEach((b) => (b.onclick = () => { hideAnimated($('#news-modal')); openSettings(b.dataset.welcomeTab); }));
+  showEl($('#news-modal'));
+}
+
 async function showWhatsNew() {
   const r = await api('whats_new').catch(() => null);
+  if (r && r.first) { showWelcome(); return; }
   if (!r || !r.show || !(r.changes || []).length) return;
   $('#news-title').textContent = `Neu in Lumen ${r.version}`;
   $('#news-list').innerHTML = changesHtml(r.changes);

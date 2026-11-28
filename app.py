@@ -917,7 +917,9 @@ class Api:
         seen = self._state.get("seen_version")
         self._state["seen_version"] = VERSION
         self._save()
-        if not seen or seen == VERSION:
+        if not seen:
+            return {"show": False, "first": True, "version": VERSION}
+        if seen == VERSION:
             return {"show": False, "version": VERSION}
         return {"show": True, "version": VERSION, "changes": updater.parse_changelog(updater.local_changelog(), seen)}
 
