@@ -6,6 +6,7 @@ Plugins erweitern Lumen um neue Funktionen. In Lumen: **Erweiterungen → Plugin
 
 | Plugin | Was es macht |
 |---|---|
+| **RGB-Beleuchtung** (`rgb`) | Steuert alle Geräte, die [OpenRGB](https://openrgb.org) kennt: 13 Vorlagen (u. a. Vice City im GTA-6-Look), Effekte, eigene Farben, Temperatur-Modus, Vorlage pro Spiel. |
 | **Lüftersteuerung** (`fancontrol`) | Schaltet Profile von [Fan Control](https://getfancontrol.com) automatisch um, wenn ein Spiel läuft (auch pro Spiel), zeigt Temperatur/Lüfter der Grafikkarte, warnt bei Hitze, optional LibreHardwareMonitor. |
 
 ## Eigenes Plugin schreiben
@@ -44,7 +45,8 @@ def create(ctx):
 **Bausteine für `ui()`**: `status` (Kacheln mit `label`, `value`, `sub`, `tone` ok/warn/bad/muted, `icon`, `meter` 0–100),
 `notice` (`title`, `text`, `tone`, `actions`), `heading` (`text`, `sub`), `text`, `toggle`, `select` (`options`),
 `number` (`min`, `max`, `step`, `unit`), `buttons` (`items` mit `label`, `action`, `payload`, `icon`, `primary`),
-`list` (`items` mit `title`, `sub`, `right`, `action`, `actionLabel`), `pair` (zwei Auswahlfelder + Knopf).
+`list` (`items` mit `title`, `sub`, `right`, `action`, `actionLabel` oder `switch`), `pair` (zwei Auswahlfelder + Knopf),
+`presets` (Kacheln mit `colors`, `effect`, `active`), `colors` (Farbwähler, `max`), `slider` (`min`, `max`, `unit`).
 Eingaben rufen `action("set", {"key": …, "value": …})` auf.
 
 **ctx** bietet: `get/set` (eigene Einstellungen), `toast`, `notify` (Windows-Benachrichtigung), `refresh`,

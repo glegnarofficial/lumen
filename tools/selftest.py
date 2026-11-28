@@ -125,6 +125,40 @@ def _plugins_live():
 
 check("Plugins + Spiel-Erkennung", _plugins_live)
 
+
+def _rgb_plugin():
+    import tempfile
+    from pathlib import Path
+    import plugins
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import fake_openrgb
+    fake_openrgb.serve(6742)
+    root = Path(tempfile.mkdtemp())
+    games = [{"id": "steam:271590", "name": "Grand Theft Auto V", "install_dir": ""}]
+    m = plugins.PluginManager(root / "plugins", {}, lambda: None, lambda: games, lambda e, p: None,
+                              lambda t, b: None, lambda *a: None, lambda u: None)
+    m.install("rgb")
+    rgb = m.loaded["rgb"]
+    for _ in range(30):
+        if rgb.connected:
+            break
+        time.sleep(0.2)
+    assert rgb.connected, rgb.error
+    m.action("rgb", "preset", "rainbow")
+    time.sleep(1.0)
+    rgb.on_game_start(games[0])
+    preset = rgb.game_preset
+    time.sleep(0.3)
+    sent = [x for x in fake_openrgb.LOG if x[1] == 1050]
+    devs = [(d.name, d.leds) for d in rgb.devices]
+    ui = m.ui("rgb")
+    m.uninstall("rgb")
+    assert len(sent) > 10 and preset == "vicecity" and ui["ok"], (len(sent), preset)
+    return {"geraete": devs, "led_updates": len(sent), "spiel_vorlage": preset}
+
+
+check("RGB-Plugin (OpenRGB-Testserver)", _rgb_plugin)
+
 # ---- Diagnose: Rohdaten einzelner Endpunkte
 import urllib.request  # noqa: E402
 

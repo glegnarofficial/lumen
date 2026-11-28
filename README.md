@@ -37,6 +37,13 @@ Unter **Erweiterungen → Plugins** lassen sich Zusatzfunktionen mit einem Klick
 
 Dazu: eigenes Profil pro Spiel, Temperatur/Lüfter/Last der Grafikkarte (NVIDIA), Hitze-Warnung und optional alle Sensoren aus LibreHardwareMonitor. Lumen steuert die Lüfter bewusst nicht selbst – dafür bräuchte es einen Kernel-Treiber mit Admin-Rechten; Fan Control macht das sicher und erprobt.
 
+**RGB-Beleuchtung** – alles in einem Look:
+1. Plugin installieren, dann **OpenRGB** über den Knopf installieren (kostenlos, Open Source, unterstützt Mainboards, Grafikkarten, RAM, ARGB-Lüfter/Hubs, LED-Streifen und viel Peripherie).
+2. OpenRGB einmal mit Admin-Rechten starten, damit es alle Geräte findet, und in den Einstellungen „Start at Login“, „Start Server“ und „Start minimized“ anhaken.
+3. In Lumen eine Vorlage anklicken – z. B. **Vice City** (GTA-6-Look), **Night City**, **Arktis** oder **Regenbogen** – oder eigene Farben mit Effekt (Welle, Atmen, Flackern …) zusammenstellen.
+
+Beim Spielen wechselt die Beleuchtung auf Wunsch automatisch: passend zum Spiel (GTA → Vice City, Cyberpunk → Night City …) oder mit einer eigenen Vorlage pro Spiel. Der Temperatur-Modus färbt alles von Grün bis Rot je nach Grafikkarten-Temperatur.
+
 Eigene Plugins schreiben: siehe [plugins/README.md](plugins/README.md).
 
 ## Fenster

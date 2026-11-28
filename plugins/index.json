@@ -18,6 +18,25 @@
         "Hardware",
         "Automatik"
       ]
+    },
+    {
+      "id": "rgb",
+      "name": "RGB-Beleuchtung",
+      "version": "1.0.0",
+      "author": "Lumen",
+      "icon": "bulb",
+      "color": "#ff2d95",
+      "min_lumen": "2.10.0",
+      "summary": "Lüfter, Grafikkarte, Mainboard und RAM in einem Look – mit Vorlagen wie Vice City (GTA-6-Look), Night City, Arktis und passenden Farben pro Spiel.",
+      "description": "Steuert die RGB-Beleuchtung aller Geräte, die OpenRGB unterstützt (Mainboard, Grafikkarte, RAM, Lüfter/ARGB-Hubs, LED-Streifen, Peripherie) – ohne Hersteller-Software. 13 Vorlagen mit Effekten wie Welle, Atmen, Flackern und Regenbogen, eigene Farben, ein Temperatur-Modus und automatisch passende Beleuchtung, sobald ein Spiel läuft.",
+      "files": [
+        "plugin.json",
+        "plugin.py"
+      ],
+      "tags": [
+        "Hardware",
+        "Design"
+      ]
     }
   ]
 }

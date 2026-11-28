@@ -280,6 +280,12 @@ class PluginManager:
     # ---- Installieren / Entfernen
     def install(self, pid):
         entry = next((c for c in self.catalog() if c["id"] == pid), None)
+        if not entry:  # z. B. Online-Katalog noch nicht aktualisiert -> beigelegter Katalog
+            try:
+                local = json.loads((BUNDLED_DIR / "index.json").read_text("utf-8"))["plugins"]
+                entry = next(({**c, "online": False} for c in local if c["id"] == pid), None)
+            except (OSError, ValueError, KeyError):
+                entry = None
         if not entry:
             raise ValueError("Plugin nicht im Katalog gefunden.")
         if parse_version(entry.get("min_lumen", "0")) > parse_version(VERSION):

@@ -16,6 +16,8 @@ const SOURCES = {
 };
 
 const ICONS = {
+  bulb: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
+  palette: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.4-2-.5-1.2.3-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/></svg>',
   plug: '<svg viewBox="0 0 24 24"><path d="M9 3v4M15 3v4"/><path d="M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0z"/><path d="M12 16v5"/></svg>',
   fan: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2c-.4-3 .3-6.2 3-6.7 2.3-.4 3.5 2.1 2 4-1.2 1.6-3 2.3-5 2.7"/><path d="M13.6 12.9c2.8 1.2 5.2 3.4 4.3 6-.8 2.2-3.5 2-4.5-.2-.8-1.8-.6-3.8 0-5.8"/><path d="M10.4 13c-2.4 1.8-5.6 2.8-7.3.7-1.5-1.8.1-4.1 2.5-3.8 2 .2 3.5 1.5 4.8 3.1"/></svg>',
   thermo: '<svg viewBox="0 0 24 24"><path d="M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0z"/><path d="M12 10v6"/></svg>',
@@ -2118,6 +2120,7 @@ function pluginBlock(b, i) {
         <div class="pstat ${x.tone || ''}">
           <div class="pstat-top">${icon(x.icon || 'gauge')}<span>${esc(x.label)}</span></div>
           <b>${esc(x.value)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}
+          ${x.swatch ? `<div class="pswatch" style="background:${grad(x.swatch)}"></div>` : ''}
           ${x.meter !== undefined ? `<div class="pmeter"><i style="width:${Math.round(x.meter)}%"></i></div>` : ''}
         </div>`).join('')}</div>`;
     case 'notice':
@@ -2140,14 +2143,37 @@ function pluginBlock(b, i) {
       return `<div class="pbtns">${b.items.map(btn).join('')}</div>`;
     case 'list':
       return `<div class="plist">${b.items.map((x) => `<div class="pli"><div><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div>
-        ${x.right ? `<span class="pright">${esc(x.right)}</span>` : ''}${x.action ? `<button class="link-btn" data-pa="${esc(x.action)}" data-payload='${esc(JSON.stringify(x.payload ?? null))}'>${esc(x.actionLabel || 'OK')}</button>` : ''}</div>`).join('')}</div>`;
+        ${x.right ? `<span class="pright">${esc(x.right)}</span>` : ''}${x.switch !== undefined ? `<button type="button" class="switch ${x.switch ? 'on' : ''}" data-pa="${esc(x.action)}" data-payload='${esc(JSON.stringify(x.payload ?? null))}'><i></i></button>` : x.action ? `<button class="link-btn" data-pa="${esc(x.action)}" data-payload='${esc(JSON.stringify(x.payload ?? null))}'>${esc(x.actionLabel || 'OK')}</button>` : ''}</div>`).join('')}</div>`;
     case 'pair':
       return `<form class="ppair" data-pair="${esc(b.action)}">${b.fields.map((f) => `<label class="bar-select"><select name="${esc(f.key)}" required>
         <option value="">${esc(f.placeholder || '')}</option>${f.options.map((o) => opt(o, '')).join('')}</select></label>`).join('')}
         <button type="submit" class="btn-primary sm">${icon('plus')}${esc(b.label || 'Hinzufügen')}</button></form>`;
+    case 'presets':
+      return `<div class="ppresets">${b.items.map((x) => `
+        <button type="button" class="ppreset ${x.active ? 'on' : ''} ${x.animated ? 'anim' : ''}" data-pa="${esc(b.action)}" data-payload='${esc(JSON.stringify(x.id))}'>
+          <span class="ppreset-sw" style="--g:${grad(x.colors, true)}"></span>
+          <span class="ppreset-txt"><b>${esc(x.name)}</b><small>${esc(x.sub || '')}</small></span>
+          <span class="ppreset-fx">${esc(x.effect || '')}</span>
+        </button>`).join('')}</div>`;
+    case 'colors':
+      return `<div class="prow"><div class="plabel"><b>${esc(b.label || 'Farben')}</b><small>Klick auf eine Farbe zum Ändern, × zum Entfernen</small></div>
+        <div class="pcolors" data-colors="${esc(b.key)}" data-max="${b.max || 6}">${(b.value || []).map((c, ci) => `
+          <span class="pcolor"><input type="color" value="${esc(c)}" data-ci="${ci}"><button type="button" data-cdel="${ci}" title="Entfernen">×</button></span>`).join('')}
+          ${(b.value || []).length < (b.max || 6) ? '<button type="button" class="pcolor-add" data-cadd title="Farbe hinzufügen">+</button>' : ''}</div></div>`;
+    case 'slider':
+      return `<div class="prow"><div class="plabel"><b>${esc(b.label)}</b>${b.hint ? `<small>${esc(b.hint)}</small>` : ''}</div>
+        <label class="pslider"><input type="range" data-pset="${esc(b.key)}" data-act="${esc(b.action || 'set')}" min="${b.min ?? 0}" max="${b.max ?? 100}" step="${b.step ?? 1}" value="${esc(b.value)}"
+          style="--v:${((b.value - (b.min ?? 0)) / ((b.max ?? 100) - (b.min ?? 0))) * 100}%"><output>${esc(b.value)}${esc(b.unit || '')}</output></label></div>`;
     default:
       return '';
   }
+}
+
+function grad(cols, loop) {
+  const c = (cols || []).length ? cols : ['#444'];
+  if (c.length === 1) return `linear-gradient(90deg, ${c[0]}, ${c[0]})`;
+  const list = loop ? [...c, c[0]] : c;
+  return `linear-gradient(90deg, ${list.join(', ')})`;
 }
 
 async function pluginAction(pid, action, payload) {
@@ -2202,11 +2228,30 @@ function bindPluginEvents() {
     const sw = t('[data-kind="toggle"]');
     if (sw) { const on = !sw.classList.contains('on'); sw.classList.toggle('on', on); pluginAction(pid, sw.dataset.act, { key: sw.dataset.pset, value: on }); }
   });
+  const sendColors = (box, list) => { const pid = $('#plug-blocks')?.dataset.pid; if (pid) pluginAction(pid, 'set', { key: box.dataset.colors, value: list }); };
+  const readColors = (box) => [...box.querySelectorAll('input[type=color]')].map((i) => i.value);
+  body.addEventListener('input', (e) => {
+    const r = e.target.closest('.pslider input');
+    if (r) { r.style.setProperty('--v', ((r.value - r.min) / (r.max - r.min)) * 100 + '%'); r.nextElementSibling.textContent = r.value + (r.nextElementSibling.textContent.replace(/^[\d.]+/, '')); }
+  });
+  body.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-cadd]');
+    const del = e.target.closest('[data-cdel]');
+    const box = e.target.closest('[data-colors]');
+    if (!box || (!add && !del)) return;
+    e.stopPropagation();
+    const list = readColors(box);
+    if (add) list.push(list[list.length - 1] || '#ffffff');
+    if (del && list.length > 1) list.splice(+del.dataset.cdel, 1);
+    sendColors(box, list);
+  }, true);
   body.addEventListener('change', (e) => {
+    const cin = e.target.closest('[data-colors] input[type=color]');
+    if (cin) { sendColors(cin.closest('[data-colors]'), readColors(cin.closest('[data-colors]'))); return; }
     const el = e.target.closest('[data-pset]');
     const pid = $('#plug-blocks')?.dataset.pid;
     if (!el || !pid || el.dataset.kind === 'toggle') return;
-    pluginAction(pid, el.dataset.act, { key: el.dataset.pset, value: el.type === 'number' ? Number(el.value) : el.value });
+    pluginAction(pid, el.dataset.act, { key: el.dataset.pset, value: ['number', 'range'].includes(el.type) ? Number(el.value) : el.value });
   });
   body.addEventListener('submit', (e) => {
     const f = e.target.closest('[data-pair]');
@@ -2344,11 +2389,13 @@ const Mock = (() => {
     update_download: () => wait({ ok: true, version: '1.6.0', current: '1.5.0', newer: true }),
     update_install: () => wait({ ok: true, version: '1.6.0' }),
     plugins_overview: () => wait(mockPlug()),
-    plugin_install: (id) => { mockPlugState.installed = true; return wait({ ok: true, ...mockPlug() }, 900); },
-    plugin_uninstall: () => { mockPlugState.installed = false; return wait({ ok: true, ...mockPlug() }); },
-    plugin_enable: (id, on) => { mockPlugState.enabled = on; return wait({ ok: true, ...mockPlug() }); },
-    plugin_ui: () => wait({ ok: true, blocks: mockFanUi() }),
-    plugin_action: (id, name, p) => { if (name === 'set') mockPlugState.s[p.key] = p.value; if (name === 'add_game') mockPlugState.s.per[p.game] = p.cfg; if (name === 'remove_game') delete mockPlugState.s.per[p]; return wait({ ok: true, toast: name === 'apply' ? 'Profil aktiv' : undefined }); },
+    plugin_install: (id) => { mockPlugInst[id] = { enabled: true }; return wait({ ok: true, ...mockPlug() }, 900); },
+    plugin_uninstall: (id) => { delete mockPlugInst[id]; return wait({ ok: true, ...mockPlug() }); },
+    plugin_enable: (id, on) => { mockPlugInst[id].enabled = on; return wait({ ok: true, ...mockPlug() }); },
+    plugin_ui: (id) => wait({ ok: true, blocks: id === 'rgb' ? mockRgbUi() : mockFanUi() }),
+    plugin_action: (id, name, p) => {
+      if (id === 'rgb') { if (name === 'preset') mockRgb.preset = p; if (name === 'set') { mockRgb[p.key] = p.value; if (p.key === 'colors' || p.key === 'effect') mockRgb.preset = 'custom'; } if (name === 'device') mockRgb.off[p] = !mockRgb.off[p]; return wait({ ok: true }); }
+      if (name === 'set') mockPlugState.s[p.key] = p.value; if (name === 'add_game') mockPlugState.s.per[p.game] = p.cfg; if (name === 'remove_game') delete mockPlugState.s.per[p]; return wait({ ok: true, toast: name === 'apply' ? 'Profil aktiv' : undefined }); },
     running_games: () => wait(['steam:1']),
     deals_sources: () => wait(mockSrc),
     deals_set_source: (k, on) => { mockSrc.find((x) => x.key === k).on = on; return wait({ sources: mockSrc.map((x) => ({ ...x })), enabled: Object.fromEntries(mockSrc.map((x) => [x.key, x.on])) }); },
@@ -2387,9 +2434,41 @@ var mockDeals = [
 ].map(([title, price, regular, shop, tags], i) => ({ key: 'd' + i, appid: String(1000 + i), rating: { pct: [94, 96, 98, 97, 92, 91, 86, 79, 95, 98, 85, 88][i], count: 10000 + i * 777, desc: 'Sehr positiv', source: 'Steam' }, title, images: [], tags, shops: [shop, 'GOG', 'Fanatical'].slice(0, 1 + (i % 3)), best: { shop, price, regular, cut: regular ? Math.round((1 - price / regular) * 100) : 0, url: 'https://example.com', currency: 'EUR', approx: false } }));
 var mockPlugState = { installed: false, enabled: true, s: { auto: true, normal: 'C:\\FanControl\\Configurations\\Leise.json', game: 'C:\\FanControl\\Configurations\\Spielen.json', delay: 30, alert: 85, per: {} } };
 var mockPlugMeta = { id: 'fancontrol', name: 'Lüftersteuerung', version: '1.0.0', icon: 'fan', color: '#5ad1ff', tags: ['Hardware', 'Automatik'], summary: 'Leise im Alltag, kühl beim Zocken – schaltet Fan-Control-Profile automatisch, wenn ein Spiel läuft.', description: 'Arbeitet mit dem kostenlosen Fan Control zusammen: Lumen erkennt laufende Spiele und wechselt automatisch auf dein Spiel-Profil (auch pro Spiel), danach zurück auf leise.' };
+var mockPlugInst = {};
+var mockRgbMeta = { id: 'rgb', name: 'RGB-Beleuchtung', version: '1.0.0', icon: 'bulb', color: '#ff2d95', tags: ['Hardware', 'Design'], summary: 'Lüfter, Grafikkarte, Mainboard und RAM in einem Look – mit Vorlagen wie Vice City (GTA-6-Look), Night City, Arktis und passenden Farben pro Spiel.', description: 'Steuert die RGB-Beleuchtung aller Geräte, die OpenRGB unterstützt – ohne Hersteller-Software. Vorlagen mit Effekten, eigene Farben, Temperatur-Modus und passende Beleuchtung pro Spiel.' };
 function mockPlug() {
-  const m = { ...mockPlugMeta };
-  return mockPlugState.installed ? { installed: [{ ...m, installed: true, enabled: mockPlugState.enabled, loaded: mockPlugState.enabled }], available: [] } : { installed: [], available: [{ ...m, installed: false }] };
+  const all = [mockPlugMeta, mockRgbMeta];
+  return { installed: all.filter((m) => mockPlugInst[m.id]).map((m) => ({ ...m, installed: true, enabled: mockPlugInst[m.id].enabled, loaded: mockPlugInst[m.id].enabled })),
+    available: all.filter((m) => !mockPlugInst[m.id]).map((m) => ({ ...m, installed: false })) };
+}
+var mockRgb = { preset: 'vicecity', brightness: 85, speed_override: 35, colors: ['#ff2d95', '#7b2cff', '#00e5ff'], effect: 'wave', off: {} };
+var mockPresets = [['vicecity', 'Vice City', 'GTA-6-Look: Sonnenuntergang über Miami', ['#ff2d95', '#ff7a3d', '#b03bff', '#2de2e6'], 'Welle', 1], ['neon', 'Neon Nights', 'Pink und Cyan wie Leuchtreklame', ['#ff00a8', '#00e5ff'], 'Welle', 1],
+  ['nightcity', 'Night City', 'Cyberpunk-Gelb, Cyan und Rot', ['#fcee0a', '#00f0ff', '#ff003c'], 'Farbwechsel', 1], ['arktis', 'Arktis', 'Weiß und Eisblau – passt zu hellen Setups', ['#ffffff', '#bfe9ff'], 'Verlauf', 0],
+  ['lumen', 'Lumen', 'Die Lumen-Farben Lila und Blau', ['#8b7bff', '#5ad1ff'], 'Welle', 1], ['matrix', 'Matrix', 'Grüner Code-Regen', ['#00ff41', '#003b00'], 'Welle', 1],
+  ['feuer', 'Lagerfeuer', 'Flackerndes Rot, Orange, Gelb', ['#ff2a00', '#ff8a00', '#ffcc33'], 'Flackern', 1], ['ozean', 'Ozean', 'Tiefblau bis Türkis in Wellen', ['#0033ff', '#00a2ff', '#00ffd5'], 'Welle', 1],
+  ['sunset', 'Sunset Drive', 'Synthwave: Lila, Pink, Orange', ['#5b2cff', '#ff2e97', '#ffb03a'], 'Atmen', 1], ['rainbow', 'Regenbogen', 'Alle Farben, fließend', ['#ff0000', '#ffee00', '#00ff66', '#00aaff', '#aa00ff'], 'Regenbogen', 1],
+  ['weiss', 'Reinweiß', 'Neutral helles Weiß', ['#ffffff'], 'Statisch', 0], ['temp', 'Temperatur', 'Farbe folgt der Grafikkarte', ['#00ff6a', '#ffd000', '#ff1e1e'], 'Temperatur (GPU)', 1], ['off', 'Aus', 'Alle Lichter aus', ['#000000'], 'Statisch', 0]];
+function mockRgbUi() {
+  const R = mockRgb, cur = mockPresets.find((p) => p[0] === R.preset);
+  const opts = [{ value: '', label: '– nicht ändern –' }, ...mockPresets.map((p) => ({ value: p[0], label: p[1] })), { value: 'custom', label: 'Eigene Farben' }];
+  const devs = [['ASUS ROG STRIX B550-F', 'Mainboard', 8], ['NVIDIA GeForce RTX 2070', 'Grafikkarte', 4], ['Corsair Vengeance RGB (2×)', 'RAM', 20], ['ARGB-Lüfter (Hub)', 'LED-Streifen', 36], ['Logitech G213', 'Tastatur', 5]];
+  return [
+    { type: 'status', items: [{ label: 'OpenRGB', value: 'verbunden', sub: '5 Geräte · 73 LEDs', tone: 'ok', icon: 'bulb' }, { label: 'Aktive Beleuchtung', value: cur ? cur[1] : 'Eigene Farben', sub: cur ? cur[4] : 'Welle', icon: 'palette', swatch: cur ? cur[3] : R.colors },
+      { label: 'Gerade im Spiel', value: '–', sub: 'Lumen erkennt das automatisch', tone: 'muted', icon: 'gamepad' }] },
+    { type: 'heading', text: 'Vorlagen', sub: 'Klick = sofort übernehmen' },
+    { type: 'presets', action: 'preset', items: [...mockPresets.map((p) => ({ id: p[0], name: p[1], sub: p[2], colors: p[3], effect: p[4], active: R.preset === p[0], animated: !!p[5] })), { id: 'custom', name: 'Eigene Farben', sub: 'Unten selbst zusammenstellen', colors: R.colors, effect: 'Welle', active: R.preset === 'custom', animated: true }] },
+    { type: 'slider', key: 'brightness', label: 'Helligkeit', value: R.brightness, min: 0, max: 100, unit: '%' },
+    { type: 'slider', key: 'speed_override', label: 'Tempo', value: R.speed_override, min: 0, max: 100, unit: '%', hint: 'Für Welle, Farbwechsel, Atmen, Flackern und Regenbogen.' },
+    { type: 'heading', text: 'Eigene Farben' },
+    { type: 'colors', key: 'colors', value: R.colors, max: 6, label: 'Farben (1–6)' },
+    { type: 'select', key: 'effect', label: 'Effekt', value: R.effect, options: [['static', 'Statisch'], ['gradient', 'Verlauf'], ['wave', 'Welle'], ['cycle', 'Farbwechsel'], ['breathe', 'Atmen'], ['fire', 'Flackern'], ['rainbow', 'Regenbogen'], ['temp', 'Temperatur (GPU)']].map(([value, label]) => ({ value, label })) },
+    { type: 'heading', text: 'Beim Spielen' },
+    { type: 'toggle', key: 'match_game', label: 'Passende Vorlage zum Spiel', value: true, hint: 'Z. B. GTA → Vice City, Cyberpunk → Night City, Minecraft → Matrix, Doom → Lagerfeuer.' },
+    { type: 'select', key: 'game_preset', label: 'Sonst beim Spielen', value: '', options: opts },
+    { type: 'pair', action: 'add_game', label: 'Vorlage für Spiel', fields: [{ key: 'game', placeholder: 'Spiel wählen …', options: mockGames.slice(0, 8).map((g) => ({ value: g.id, label: g.name })) }, { key: 'preset', placeholder: 'Vorlage …', options: opts.slice(1) }] },
+    { type: 'heading', text: 'Geräte', sub: 'Ausschalten, was Lumen nicht steuern soll (z. B. Tastatur)' },
+    { type: 'list', items: devs.map(([n, k, l]) => ({ title: n, sub: `${k} · ${l} LEDs`, switch: !R.off[n], action: 'device', payload: n })) },
+  ];
 }
 function mockFanUi() {
   const S = mockPlugState.s, opts = [{ value: '', label: '– nicht umschalten –' }, { value: 'C:\\FanControl\\Configurations\\Leise.json', label: 'Leise' }, { value: 'C:\\FanControl\\Configurations\\Spielen.json', label: 'Spielen' }, { value: 'C:\\FanControl\\Configurations\\Vollgas.json', label: 'Vollgas' }];

@@ -1,5 +1,12 @@
 # Was ist neu in Lumen
 
+## 2.10.0
+- Neues Plugin „RGB-Beleuchtung“: Lüfter, Grafikkarte, Mainboard, RAM und LED-Streifen in einem Look – über das kostenlose OpenRGB, ohne Hersteller-Software
+- 13 Vorlagen: Vice City (GTA-6-Look), Neon Nights, Night City, Arktis, Lumen, Matrix, Lagerfeuer, Ozean, Sunset Drive, Regenbogen, Reinweiß, Temperatur und Aus
+- Effekte Welle, Farbwechsel, Atmen, Flackern, Regenbogen und Temperatur-Modus (Farbe folgt der Grafikkarte); Helligkeit und Tempo einstellbar
+- Eigene Farben (bis zu 6) und passende Beleuchtung pro Spiel – z. B. automatisch Vice City, sobald GTA läuft
+- Geräte einzeln ausnehmen, z. B. die Tastatur
+
 ## 2.9.0
 - Neu: Plugins! Unter „Erweiterungen → Plugins“ zusätzliche Funktionen installieren, an- und ausschalten oder entfernen
 - Erstes Plugin „Lüftersteuerung“: leise im Alltag, kühl beim Zocken – schaltet Fan-Control-Profile automatisch um, sobald ein Spiel läuft

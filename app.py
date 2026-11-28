@@ -1224,7 +1224,12 @@ def _smoketest(out: str):
             importlib.import_module("webview.platforms.edgechromium")  # lädt .NET + WebView2
             res["webview2"] = True
         res["system"] = bool(perf.detect_hardware().get("cpu"))
-        res["plugins"] = (plugins.BUNDLED_DIR / "index.json").is_file() and (plugins.BUNDLED_DIR / "fancontrol" / "plugin.py").is_file()
+        res["plugins"] = (plugins.BUNDLED_DIR / "index.json").is_file()
+        import importlib.util as _ilu
+        for _pid in ("fancontrol", "rgb"):  # beigelegte Plugins müssen in der EXE ladbar sein (alle Module vorhanden)
+            _spec = _ilu.spec_from_file_location(f"smoke_{_pid}", plugins.BUNDLED_DIR / _pid / "plugin.py")
+            _spec.loader.exec_module(_ilu.module_from_spec(_spec))
+            res[f"plugin_{_pid}"] = True
         res["ok"] = all(res.get(k) for k in ("ui", "icon", "changelog", "plugins"))
     except Exception:  # noqa: BLE001
         res["ok"] = False
