@@ -109,24 +109,26 @@ check("Steam-Besitz (live, öffentliches Profil)", _owned_live)
 def _owned_diag():
     import json as _json
     import re as _re
+    import urllib.parse as _up
     import owned
     acc = owned.resolve_steam_id("robinwalker")
-    raw = owned._get(f"https://steamcommunity.com/profiles/{acc['id64']}/games/?tab=all")
+    sid = acc["id64"]
     out = {}
-    for m in _re.finditer(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', raw, _re.S):
+    raw = owned._get(f"https://steamcommunity.com/profiles/{sid}/games/?tab=all")
+    m = _re.search(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', raw, _re.S)
+    if m:
+        d = _json.loads(m.group(1))
+        out["loader"] = _json.dumps(d.get("loaderData"))[:400]
+    for name, url in (
+        ("api_nokey", "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?" + _up.urlencode({"steamid": sid, "include_appinfo": 1})),
+        ("api_json", "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?" + _up.urlencode({"input_json": _json.dumps({"steamid": sid, "include_appinfo": True})})),
+        ("recent", "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?" + _up.urlencode({"steamid": sid})),
+    ):
         try:
-            d = _json.loads(m.group(1))
-        except ValueError:
-            continue
-        out["keys"] = list(d)[:12]
-        txt = _json.dumps(d)
-        for mk in ("OwnedGames", "owned_games", "playtime_forever", "rtime_last_played", "\"appid\""):
-            k = txt.find(mk)
-            out[mk] = txt[max(0, k - 120):k + 120] if k >= 0 else None
-        qd = d.get("queryData")
-        if qd is not None:
-            out["queryData_type"] = type(qd).__name__
-            out["queryData_head"] = str(qd)[:300]
+            r = owned._get(url)
+            out[name] = r[:160]
+        except Exception as exc:  # noqa: BLE001
+            out[name] = "ERR " + str(exc)[:80]
     return out
 
 
