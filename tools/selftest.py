@@ -60,5 +60,37 @@ check("Steam-Name-Suche (live)", lambda: artwork.find_steam_appid("Hollow Knight
 check("Wunschliste Steam (live)", lambda: len(deals.steam_items(["620", "1091500"])))
 check("Gesamtsuche (live)", lambda: (lambda r: [(s["name"], s["ok"], s.get("count"), s.get("error")) for s in r["sources"]])(deals.Deals(lambda: {"country": "DE"}).search({"query": "hades"})))
 
+# ---- Diagnose: Rohdaten einzelner Endpunkte
+import urllib.request  # noqa: E402
+
+
+def raw(url, headers=None):
+    req = urllib.request.Request(url, headers=headers or {"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return f"{r.status} {r.read(300)!r}"
+    except urllib.error.HTTPError as e:
+        return f"HTTP {e.code} {e.read(200)!r}"
+
+
+check("Diag CheapShark A", lambda: raw("https://www.cheapshark.com/api/1.0/games?title=portal&limit=5"))
+check("Diag CheapShark B", lambda: raw("https://www.cheapshark.com/api/1.0/games?title=Portal%202&limit=10"))
+check("Diag CheapShark C", lambda: raw("https://www.cheapshark.com/api/1.0/games?title=Portal+2&limit=10", deals._HEADERS))
+check("Diag Steam Reviews", lambda: raw("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=0&filter=summary"))
+check("Diag Steam Reviews 2", lambda: raw("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=1&cursor=*&filter=all"))
+
+
+def autostart_diag():
+    import winreg
+    ok = winutil.set_autostart(True)
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, winutil.RUN_KEY) as k:
+        val = winreg.QueryValueEx(k, winutil.RUN_NAME)[0]
+    on = winutil.autostart_enabled()
+    winutil.set_autostart(False)
+    return ok, on, val, winutil.autostart_enabled()
+
+
+check("Diag Autostart", autostart_diag)
+
 errors = [r for r in results if r[0] == "error"]
 print(json.dumps({"errors": len(errors), "total": len(results)}))

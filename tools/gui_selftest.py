@@ -14,6 +14,7 @@ import webview  # noqa: E402
 import app  # noqa: E402
 
 CHECK_JS = r"""
+window.__selftest = null;
 (async () => {
   const out = {};
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,8 +30,8 @@ CHECK_JS = r"""
   goView('home'); await wait(500);
   out.system = (await api('system_info')).profile;
   out.errors = window.__errs || [];
-  return JSON.stringify(out);
-})()
+  window.__selftest = JSON.stringify(out);
+})().catch((e) => { window.__selftest = JSON.stringify({ crash: String(e) }); });
 """
 
 
@@ -44,7 +45,13 @@ def run():
         time.sleep(6)
         try:
             win.evaluate_js("window.__errs=[];addEventListener('error',e=>__errs.push(String(e.message)));")
-            res = win.evaluate_js(CHECK_JS)
+            win.evaluate_js(CHECK_JS)
+            res = None
+            for _ in range(60):
+                time.sleep(1)
+                res = win.evaluate_js("window.__selftest")
+                if res:
+                    break
             print(f"::notice title=GUI-Selbsttest::{res}", flush=True)
             data = json.loads(res) if isinstance(res, str) else res
             if not data.get("backend") or data.get("errors"):
