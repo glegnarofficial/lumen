@@ -95,16 +95,6 @@ jobs:
           $cl = Get-Content CHANGELOG.md -Raw -Encoding UTF8
           $m = [regex]::Match($cl, "(?ms)^## $([regex]::Escape($v))\s*\r?\n(.*?)(?=^## |\z)")
           $changes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "" }
-          $lines = @(
-            "## Installieren",
-            "**Lumen-Setup.exe** herunterladen und doppelklicken – fertig. Keine Admin-Rechte, kein Python nötig.",
-            "",
-            "> Windows zeigt evtl. *„Der Computer wurde durch Windows geschützt“* (der Installer ist nicht signiert): **Weitere Informationen → Trotzdem ausführen**.",
-            "",
-            "Schon installiert? Lumen aktualisiert sich selbst über den Knopf **Updates** unten links.",
-            "",
-            "## Neu in $v",
-            $changes
-          )
-          $lines -join "`n" | Set-Content notes.md -Encoding UTF8
+          $notes = (Get-Content installer\release_notes.md -Raw -Encoding UTF8).Replace("{VERSION}", $v).Replace("{CHANGES}", $changes)
+          Set-Content notes.md $notes -Encoding UTF8
           gh release create "v$v" dist/Lumen-Setup.exe dist/Lumen-portable.zip --title "Lumen $v" --notes-file notes.md --latest
