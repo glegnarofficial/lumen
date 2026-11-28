@@ -249,6 +249,32 @@ def steam_search(query, f, country, currency):
     return parse_steam_rows(data.get("results_html", ""), currency)
 
 
+def steam_reviews(appid):
+    """Bewertung über Steams Store-API (die alte /appreviews-Adresse liefert inzwischen nur eine Webseite)."""
+    payload = {"ids": [{"appid": int(appid)}], "context": {"language": "german", "country_code": "DE"},
+               "data_request": {"include_reviews": True}}
+    try:
+        data = _request("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?" +
+                        urllib.parse.urlencode({"input_json": json.dumps(payload)}))
+        item = ((data.get("response") or {}).get("store_items") or [{}])[0]
+        rv = (item.get("reviews") or {})
+        summary = rv.get("summary_filtered") or rv.get("summary_unfiltered") or {}
+        count = summary.get("review_count")
+        pct = summary.get("percent_positive")
+        if count and pct is not None:
+            return make_rating(pct, count, "Steam")
+    except (DealError, ValueError, TypeError, IndexError):
+        pass
+    try:  # Rückfall: alte Schnittstelle, falls sie wieder Daten liefert
+        qs = _request(f"https://store.steampowered.com/appreviews/{appid}?" + urllib.parse.urlencode(
+            {"json": 1, "language": "all", "purchase_type": "all", "num_per_page": 0, "filter": "summary"})).get("query_summary") or {}
+        if qs.get("total_reviews"):
+            return make_rating(100 * qs.get("total_positive", 0) / qs["total_reviews"], qs["total_reviews"], "Steam")
+    except (DealError, AttributeError):
+        pass
+    return None
+
+
 def _screens(d):
     return [{"thumb": x.get("path_thumbnail"), "full": x.get("path_full")}
             for x in (d.get("screenshots") or [])[:8] if x.get("path_full")]
@@ -271,14 +297,7 @@ def steam_details(appid, country, currency):
         off = offer("Steam", 0.0, 0.0, 0, url, currency, "steam")
     words = [g.get("description", "") for g in d.get("genres", [])] + \
             [c.get("description", "") for c in d.get("categories", [])]
-    rating = None
-    try:
-        qs = _request(f"https://store.steampowered.com/appreviews/{appid}?" + urllib.parse.urlencode(
-            {"json": 1, "language": "all", "purchase_type": "all", "num_per_page": 0, "filter": "summary"})).get("query_summary") or {}
-        if qs.get("total_reviews"):
-            rating = make_rating(100 * qs.get("total_positive", 0) / qs["total_reviews"], qs["total_reviews"], "Steam")
-    except DealError:
-        pass
+    rating = steam_reviews(appid)
     req = d.get("pc_requirements") if isinstance(d.get("pc_requirements"), dict) else {}
     return {
         "rating": rating,
@@ -300,14 +319,7 @@ def steam_info(appid):
     entry = (data or {}).get(str(appid)) or {}
     d = entry.get("data") or {} if entry.get("success") else {}
     req = d.get("pc_requirements") if isinstance(d.get("pc_requirements"), dict) else {}
-    rating = None
-    try:
-        qs = _request(f"https://store.steampowered.com/appreviews/{appid}?" + urllib.parse.urlencode(
-            {"json": 1, "language": "all", "purchase_type": "all", "num_per_page": 0, "filter": "summary"})).get("query_summary") or {}
-        if qs.get("total_reviews"):
-            rating = make_rating(100 * qs.get("total_positive", 0) / qs["total_reviews"], qs["total_reviews"], "Steam")
-    except DealError:
-        pass
+    rating = steam_reviews(appid)
     return {"minimum": req.get("minimum"), "recommended": req.get("recommended"), "rating": rating,
             "metacritic": (d.get("metacritic") or {}).get("score"), "name": d.get("name"),
             "screenshots": _screens(d), "description": html.unescape(re.sub(r"<[^>]+>", "", d.get("short_description", ""))).strip()}

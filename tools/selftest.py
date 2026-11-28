@@ -46,8 +46,9 @@ def raw0(url):
         return f"{e}"
 
 
-check("Diag Steam Reviews", lambda: raw0("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=0&filter=summary"))
-check("Diag Steam Reviews 2", lambda: raw0("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=1&cursor=*&filter=all"))
+check("Steam-Bewertung (live)", lambda: deals.steam_reviews("620"))
+check("Steam-Bewertung Info (live)", lambda: deals.steam_info("1091500")["rating"])
+check("CheapShark Hollow Knight (live)", lambda: [(o["shop"], o["price"]) for o in deals.cheapshark_offers("Hollow Knight", "EUR")[:4]])
 check("Scanner", lambda: f"{len(scanners.scan_all())} Spiele, Steam-Pfad: {scanners._steam_root()}")
 check("Hardware", lambda: (lambda h: f"CPU={h['cpu']} ({perf.cpu_score(h['cpu'] or '')}) GPU={h['gpu']} ({perf.gpu_score(h['gpu'] or '')}) RAM={h['ram_gb']} VRAM={h['vram_gb']}")(perf.detect_hardware()))
 check("Autostart", lambda: (winutil.set_autostart(True), winutil.autostart_enabled(), winutil.set_autostart(False), winutil.autostart_enabled())[1:4:2])
