@@ -26,7 +26,7 @@ import net
 from version import VERSION
 
 APP_DIR = Path(__file__).resolve().parent
-KEEP = {".venv", "einrichtung_log.txt", "dist", "build", "__pycache__", "Lumen.spec"}
+KEEP = {".venv", "einrichtung_log.txt", "dist", "build", "__pycache__", "Lumen.spec", ".github", "tests", "tools", "_selftest_appdata"}
 _HEADERS = {"User-Agent": "Lumen-Updater", "Accept": "application/vnd.github+json"}
 
 
