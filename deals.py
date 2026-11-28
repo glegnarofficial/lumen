@@ -65,9 +65,15 @@ class DealError(Exception):
 
 
 # =========================================================================== Helfer
+LUMEN_UA = "Lumen/2 (Windows game launcher; https://github.com/glegnarofficial/lumen)"
+
+
 def _request(url: str, body=None, timeout: float = 12, as_text: bool = False):
     data = None
     headers = dict(_HEADERS)
+    if "cheapshark.com" in url or "frankfurter" in url:  # diese Dienste wollen eine eindeutige Programmkennung
+        headers["User-Agent"] = LUMEN_UA
+        headers["Accept"] = "application/json"
     if body is not None:
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
@@ -344,7 +350,8 @@ def steam_items(appids):
 
 def steam_news(appid, count=4):
     data = _request("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?" + urllib.parse.urlencode(
-        {"appid": appid, "count": count, "maxlength": 240, "format": "json"}))
+        {"appid": appid, "count": count, "maxlength": 240, "format": "json",
+         "feeds": "steam_community_announcements"}))  # nur offizielle Ankündigungen/Patchnotes
     items = []
     for n in (data.get("appnews") or {}).get("newsitems") or []:
         text = re.sub(r"\[[^\]]+\]|\{STEAM_CLAN_IMAGE\}[^ ]*|https?://\S+", "", html.unescape(re.sub(r"<[^>]+>", "", n.get("contents", ""))))

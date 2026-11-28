@@ -37,6 +37,17 @@ import scanners  # noqa: E402
 import updater  # noqa: E402
 import winutil  # noqa: E402
 
+def raw0(url):
+    import urllib.request as ur
+    try:
+        with ur.urlopen(ur.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=15) as r:
+            return f"{r.status} {r.read(400)!r}"
+    except Exception as e:  # noqa: BLE001
+        return f"{e}"
+
+
+check("Diag Steam Reviews", lambda: raw0("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=0&filter=summary"))
+check("Diag Steam Reviews 2", lambda: raw0("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=1&cursor=*&filter=all"))
 check("Scanner", lambda: f"{len(scanners.scan_all())} Spiele, Steam-Pfad: {scanners._steam_root()}")
 check("Hardware", lambda: (lambda h: f"CPU={h['cpu']} ({perf.cpu_score(h['cpu'] or '')}) GPU={h['gpu']} ({perf.gpu_score(h['gpu'] or '')}) RAM={h['ram_gb']} VRAM={h['vram_gb']}")(perf.detect_hardware()))
 check("Autostart", lambda: (winutil.set_autostart(True), winutil.autostart_enabled(), winutil.set_autostart(False), winutil.autostart_enabled())[1:4:2])
@@ -73,11 +84,6 @@ def raw(url, headers=None):
         return f"HTTP {e.code} {e.read(200)!r}"
 
 
-check("Diag CheapShark A", lambda: raw("https://www.cheapshark.com/api/1.0/games?title=portal&limit=5"))
-check("Diag CheapShark B", lambda: raw("https://www.cheapshark.com/api/1.0/games?title=Portal%202&limit=10"))
-check("Diag CheapShark C", lambda: raw("https://www.cheapshark.com/api/1.0/games?title=Portal+2&limit=10", deals._HEADERS))
-check("Diag Steam Reviews", lambda: raw("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=0&filter=summary"))
-check("Diag Steam Reviews 2", lambda: raw("https://store.steampowered.com/appreviews/620?json=1&language=all&purchase_type=all&num_per_page=1&cursor=*&filter=all"))
 
 
 def autostart_diag():
