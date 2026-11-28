@@ -791,3 +791,18 @@ body.couch .toasts { bottom: 70px; }
 .set-pane { min-height: 300px; animation: fade .2s ease; }
 .set-pane .check:first-child { margin-top: 0; }
 .set-pane .data-row { margin-top: 18px; }
+
+/* Statistik */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.stats-card { padding: 18px 20px; border-radius: 16px; background: var(--raise); border: 1px solid var(--line); }
+.stats-card h3 { font-size: 13px; font-weight: 650; color: var(--muted); margin-bottom: 14px; }
+.bars { display: grid; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: 110px 1fr 64px; align-items: center; gap: 10px; font-size: 12.5px; }
+.bl { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt { height: 8px; border-radius: 99px; background: rgba(255,255,255,.06); overflow: hidden; }
+.bf { display: block; height: 100%; width: var(--w); border-radius: 99px; background: var(--c); animation: grow 1s cubic-bezier(.2,.8,.2,1) both; }
+.bv { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.kv div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kv b { font-size: 18px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kv span { font-size: 11.5px; color: var(--dim); }

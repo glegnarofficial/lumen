@@ -1,5 +1,9 @@
 # Was ist neu in Lumen
 
+## 2.6.0
+- Startoptionen pro Spiel (z. B. -dx11), auch für Steam-Spiele – im ⋯-Menü oder per Rechtsklick
+- Statistik auf der Startseite: Spielzeit nach Store, Top 5, angespielte Spiele, Speicherplatz
+
 ## 2.5.0
 - Einstellungen in Reiter aufgeteilt: Allgemein, Cover, Dein PC, Preise, Daten
 - Links wie „ändern“ öffnen direkt den passenden Reiter

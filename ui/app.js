@@ -367,6 +367,34 @@ function render() {
 }
 
 /* ======================================================================= Startseite */
+function barsHtml(rows, max) {
+  return rows.map(([label, value, color, sub]) => `
+    <div class="bar-row"><span class="bl">${esc(label)}</span>
+      <span class="bt"><span class="bf" style="--w:${Math.max(2, (value / max) * 100).toFixed(1)}%;--c:${color || 'var(--accent)'}"></span></span>
+      <span class="bv">${esc(sub)}</span></div>`).join('');
+}
+
+function renderStats(vis) {
+  const total = vis.reduce((a, g) => a + (g.playtime || 0), 0);
+  $('#home-stats-block').hidden = total < 60;
+  if (total < 60) return;
+  const byStore = {};
+  vis.forEach((g) => { byStore[g.source] = (byStore[g.source] || 0) + (g.playtime || 0); });
+  const stores = Object.entries(byStore).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  $('#stats-stores').innerHTML = barsHtml(stores.map(([k, v]) => [(SOURCES[k] || SOURCES.manual).label, v, (SOURCES[k] || SOURCES.manual).color, fmtHours(v)]), stores[0][1]);
+  const top = vis.filter((g) => g.playtime).sort((a, b) => b.playtime - a.playtime).slice(0, 5);
+  $('#stats-top').innerHTML = barsHtml(top.map((g) => [g.name, g.playtime, null, fmtHours(g.playtime)]), top[0].playtime);
+  const played = vis.filter((g) => g.playtime || g.lastPlayed).length;
+  const size = vis.reduce((a, g) => a + (g.size || 0), 0);
+  const fav = top[0];
+  $('#stats-lib').innerHTML = `
+    <div><b>${Math.round((played / Math.max(1, vis.length)) * 100)} %</b><span>der Spiele angespielt</span></div>
+    <div><b>${vis.length - played}</b><span>noch nie gestartet</span></div>
+    <div><b>${size ? fmtSize(size) : '–'}</b><span>auf der Platte</span></div>
+    <div><b>${fav ? esc(fav.name) : '–'}</b><span>dein Lieblingsspiel</span></div>`;
+  $('#stats-sub').textContent = `${fmtHours(total)} insgesamt · ≈ ${Math.round(total / 60 / 24)} Tage`;
+}
+
 function greeting() {
   const h = new Date().getHours();
   return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
@@ -401,6 +429,8 @@ function renderHome() {
   const top = vis.filter((g) => g.playtime > 0).sort((a, b) => b.playtime - a.playtime).slice(0, 6);
   $('#home-top').hidden = top.length < 2;
   if (top.length >= 2) { fillGrid($('#home-top-row'), top.map(cardEl)); observePerf($('#home-top-row')); }
+
+  renderStats(vis);
 
   const free = shop.free?.results || [];
   $('#home-free').hidden = !free.length;
@@ -465,6 +495,7 @@ function updateDetailMeta(g) {
     <span>${icon('clock')}${esc(timeAgo(g.lastPlayed))}</span>
     <span>${icon('gamepad')}${g.playtime ? `${fmtHours(g.playtime)} gespielt` : g.playCount ? `${g.playCount}× über Lumen gestartet` : 'Noch nicht gestartet'}</span>
     ${g.size ? `<span>${icon('download')}${fmtSize(g.size)}</span>` : ''}
+    ${g.launchArgs ? `<span title="Startoptionen">${icon('code')}${esc(g.launchArgs)}</span>` : ''}
     ${g.installDir ? `<span title="${esc(g.installDir)}">${icon('folder')}${esc(g.installDir.length > 46 ? '…' + g.installDir.slice(-45) : g.installDir)}</span>` : ''}`;
   $('#d-fav').classList.toggle('on', g.favorite);
 }
@@ -516,6 +547,18 @@ async function finishRename(save = true) {
   replaceGame(await api('rename_game', g.id, name));
   render();
   toast('Umbenannt', 'edit');
+}
+
+async function editLaunchArgs(g) {
+  const cur = findGame(g.id)?.launchArgs || '';
+  $('#prompt-input').placeholder = 'z. B. -dx11 -fullscreen';
+  const val = await askName(`Startoptionen für ${g.name}`, cur, 'Speichern');
+  $('#prompt-input').placeholder = '';
+  if (val === null || val === cur) return;  // abgebrochen oder unverändert
+  const saved = await api('set_launch_args', g.id, val);
+  const x = findGame(g.id); if (x) x.launchArgs = saved;
+  toast(saved ? `Startoptionen gespeichert: ${saved}` : 'Startoptionen entfernt', 'code');
+  if (state.detail === g.id) updateDetailMeta(x);
 }
 
 async function changeCover(id) {
@@ -589,6 +632,7 @@ function openMenu(g, x, y) {
     ['image', 'Cover ändern …', () => changeCover(g.id)],
     ...(g.custom ? [['undo', 'Original-Cover', () => resetCover(g.id)]] : [['refresh', 'Cover neu suchen', () => refindArt(g.id)]]),
     ['edit', 'Umbenennen', () => { if (state.detail !== g.id) openDetail(g); startRename(); }],
+    ...(g.argsSupported ? [['code', g.launchArgs ? `Startoptionen: ${g.launchArgs.slice(0, 18)}` : 'Startoptionen …', () => editLaunchArgs(g)]] : []),
     ...(g.installDir ? [['folder', 'Ordner öffnen', () => openFolder(g.id)]] : []),
     '-',
     g.hidden ? ['eye', 'Wieder einblenden', () => hideGame(g.id, false)] : ['eyeOff', 'Ausblenden', () => hideGame(g.id, true)],
@@ -779,7 +823,7 @@ function bindEvents() {
     }
     if (e.key === 'Escape') {
       const modal = [...document.querySelectorAll('.modal')].find((m) => !m.hidden && m.getClientRects().length);
-      if (!$('#menu').hidden) closeMenu(); else if (modal) closeModal(modal); else if (state.detail) closeDetail();
+      if (!$('#menu').hidden) closeMenu(); else if (modal) (modal._cancel ? modal._cancel() : closeModal(modal)); else if (state.detail) closeDetail();
       return;
     }
     if (typing || e.target.matches('select')) return;
@@ -1675,8 +1719,9 @@ function askName(title, value, okLabel) {
     inp.value = value || '';
     showEl(m);
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
-    const done = (v) => { $('#prompt-form').onsubmit = null; m.onmousedown = null; closeModal(m); resolve(v); };
-    $('#prompt-form').onsubmit = (e) => { e.preventDefault(); done(inp.value.trim() || null); };
+    const done = (v) => { $('#prompt-form').onsubmit = null; m.onmousedown = null; m._cancel = null; closeModal(m); resolve(v); };
+    m._cancel = () => done(null);
+    $('#prompt-form').onsubmit = (e) => { e.preventDefault(); done(inp.value.trim()); };
     m.onmousedown = (e) => { if (e.target === m || e.target.closest('[data-close]')) done(null); };
   });
 }
@@ -1893,6 +1938,7 @@ const Mock = (() => {
     favorite: [1, 4, 9].includes(i), hidden: false,
     lastPlayed: i < 4 ? now - ago[i] : null, playCount: i < 4 ? 14 - i * 3 : 0,
     cover: [], hero: [], custom: false, manual: source === 'manual', appid: source === 'steam' ? String(2000 + i) : null,
+    argsSupported: true, launchArgs: '',
     playtime: [2710, 1830, 9420, 640, 120, 3300, 0, 15000, 45, 880, 0, 230, 5400, 0, 760, 0, 1200, 90][i], size: (i + 3) * 7.3e9, added: now - i * 86400,
   }));
   const g = (id) => games.find((x) => x.id === id);
@@ -1913,6 +1959,7 @@ const Mock = (() => {
     save_settings: (v) => wait({ ok: true, itadKey: v.itadKey, country: v.country, currency: 'EUR', cheapshark: v.cheapshark, sources: { steam: true, gog: true, epic: true, itad: !!v.itadKey, cheapshark: v.cheapshark, itch: true, freetogame: true, gamerpower: true, github: true } }),
     open_url: () => wait(true),
     refind_art: () => wait(true),
+    set_launch_args: (id, a) => { const x = g(id); x.launchArgs = a; return wait(a); },
     news: () => wait([{ title: 'Patch 8 ist da: Neue Enden und Fotomodus', date: Date.now() / 1000 - 86400 * 3, url: 'https://example.com', text: 'Das bisher größte Update bringt neue Inhalte, Verbesserungen und hunderte Fehlerbehebungen.' }, { title: 'Hotfix 2', date: Date.now() / 1000 - 86400 * 20, url: 'https://example.com', text: 'Stabilitätsverbesserungen.' }]),
     whats_new: () => wait({ show: true, version: '2.0.0', changes: [['2.0.0', ['Screenshots in der Detailansicht', 'Fenster „Was ist neu“']], ['1.9.0', ['Sammlungen']]] }),
     system_info: () => wait(mockSystem),

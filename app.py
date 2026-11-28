@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -226,6 +227,8 @@ class Api:
             "lastPlayed": max(user.get("last_played") or 0, g.get("steam_last_played") or 0) or None,
             "playtime": max(g.get("playtime") or 0, user.get("lumen_playtime") or 0),
             "collections": [c["id"] for c in self._state["collections"] if g["id"] in c["games"]],
+            "launchArgs": user.get("launch_args") or "",
+            "argsSupported": g["source"] == "steam" or g["launch"].get("type") == "exe",
             "size": g.get("size"),
             "added": self._state.get("first_seen", {}).get(g["id"]),
             "playCount": user.get("play_count", 0),
@@ -324,7 +327,14 @@ class Api:
         g = self._games.get(gid)
         if not g:
             return {"ok": False, "error": "Spiel nicht gefunden"}
-        launch = g["launch"]
+        launch = dict(g["launch"])
+        extra_args = (self._state["user"].get(gid, {}).get("launch_args") or "").strip()
+        if extra_args:
+            appid = (g.get("art") or {}).get("steam_appid")
+            if g["source"] == "steam" and appid:  # Steam nimmt Startoptionen über steam://run/<id>//<args>/
+                launch = {"type": "uri", "target": f"steam://run/{appid}//{urllib.parse.quote(extra_args)}/"}
+            elif launch["type"] == "exe":
+                launch["args"] = f'{launch.get("args") or ""} {extra_args}'.strip()
         try:
             if launch["type"] in ("uri", "file"):
                 _open(launch["target"])
@@ -364,6 +374,16 @@ class Api:
             user["lumen_playtime"] = user.get("lumen_playtime", 0) + minutes
             self._save()
             self._notify()
+
+    def set_launch_args(self, gid, args):
+        user = self._user(gid)
+        args = (args or "").strip()[:300]
+        if args:
+            user["launch_args"] = args
+        else:
+            user.pop("launch_args", None)
+        self._save()
+        return args
 
     def toggle_favorite(self, gid):
         user = self._user(gid)

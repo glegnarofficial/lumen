@@ -30,7 +30,7 @@ Lumen ist ein ganz normales Windows-Fenster mit dunkler Titelleiste – alle Win
 
 ## Startseite
 
-Begrüßung, Gesamtspielzeit, **Weiterspielen**, reduzierte Spiele deiner Wunschliste, **Gerade gratis** und deine meistgespielten Spiele. Der Knopf **„Was soll ich spielen?“** schlägt ein zufälliges Spiel vor – wenig gespielte bevorzugt.
+Begrüßung, Gesamtspielzeit, **Weiterspielen**, **Statistik** (Spielzeit nach Store, Top 5),, reduzierte Spiele deiner Wunschliste, **Gerade gratis** und deine meistgespielten Spiele. Der Knopf **„Was soll ich spielen?“** schlägt ein zufälliges Spiel vor – wenig gespielte bevorzugt.
 
 Für Steam-Spiele liest Lumen die **echte Spielzeit** und „zuletzt gespielt“ direkt aus Steam. In der Bibliothek kannst du nach Name, zuletzt gespielt, **Spielzeit**, **Größe** oder neu hinzugefügt sortieren und die **Covergröße** mit dem Regler anpassen – oder auf die **Listenansicht** mit Spalten umschalten.
 
@@ -39,6 +39,10 @@ Für Steam-Spiele liest Lumen die **echte Spielzeit** und „zuletzt gespielt“
 Beschreibung, Bewertungen, **Screenshots**, **Neuigkeiten/Patchnotes** (Steam) (Klick = groß, Pfeiltasten blättern), Leistungs-Check, Spielzeit und Größe. Im ⋯-Menü: Sammlung, Preise vergleichen, **Store-Seite**, Cover, Umbenennen, Ordner, Ausblenden.
 
 Nach jedem Update zeigt Lumen einmal kurz, **was neu ist** (siehe auch `CHANGELOG.md`). Angedockt in einem halben Bildschirm passt sich die Oberfläche automatisch an.
+
+## Startoptionen
+
+Im ⋯-Menü eines Spiels → **Startoptionen …** (z. B. `-dx11 -novid`). Funktioniert für Steam-Spiele und alle Spiele, die direkt per .exe starten.
 
 ## Sammlungen
 
