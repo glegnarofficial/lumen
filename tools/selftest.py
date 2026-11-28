@@ -107,21 +107,16 @@ check("Steam-Besitz (live, öffentliches Profil)", _owned_live)
 
 
 def _owned_diag():
+    import re as _re
     import owned
-    res = {}
-    for prof in ("robinwalker", "76561197960287930"):
-        try:
-            acc = owned.resolve_steam_id(prof)
-            raw = owned._get(f"https://steamcommunity.com/profiles/{acc['id64']}/games/?tab=all&xml=1")
-            res[prof] = {"xml": "<gamesList>" in raw, "login": "Sign In" in raw[:3000] or "login" in raw[:3000].lower(),
-                         "anfang": raw[:80].replace("\n", " ")}
-            try:
-                res[prof]["spiele"] = len(owned.steam_owned_public(acc["id64"]))
-            except owned.OwnedError as exc:
-                res[prof]["fehler"] = str(exc)[:40]
-        except Exception as exc:  # noqa: BLE001
-            res[prof] = str(exc)[:80]
-    return res
+    acc = owned.resolve_steam_id("robinwalker")
+    raw = owned._get(f"https://steamcommunity.com/profiles/{acc['id64']}/games/?tab=all")
+    out = {"len": len(raw)}
+    for marker in ("rgGames", "gameslist", "SSR", "renderContext", "loaderData", "queryData", "appid", "playtime_forever", "rtime_last_played"):
+        k = raw.find(marker)
+        out[marker] = (k, raw[max(0, k - 60):k + 90].replace("\n", " ")) if k >= 0 else None
+    out["scripts"] = _re.findall(r'<script[^>]+src="([^"]+)"', raw)[:6]
+    return out
 
 
 check("Diag Steam-Spielelisten", _owned_diag)
