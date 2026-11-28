@@ -6,6 +6,12 @@ const SOURCES = {
   epic:    { label: 'Epic Games', color: '#d9dbe1' },
   gog:     { label: 'GOG',        color: '#b57cf0' },
   ubisoft: { label: 'Ubisoft',    color: '#3d8bff' },
+  ea:      { label: 'EA',         color: '#ff4747' },
+  battlenet: { label: 'Battle.net', color: '#148eff' },
+  rockstar: { label: 'Rockstar',   color: '#fcaf17' },
+  riot:    { label: 'Riot',       color: '#eb0029' },
+  amazon:  { label: 'Amazon',     color: '#ff9900' },
+  xbox:    { label: 'Xbox',       color: '#2ecc40' },
   manual:  { label: 'Eigene',     color: '#f5a524' },
 };
 

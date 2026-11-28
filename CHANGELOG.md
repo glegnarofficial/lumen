@@ -1,5 +1,10 @@
 # Was ist neu in Lumen
 
+## 2.2.0
+- Erkennt jetzt auch Spiele von EA App, Battle.net, Rockstar, Riot, Amazon Games und Xbox/Game Pass
+- Alle Stores werden gleichzeitig gescannt – schnellerer Start beim ersten Mal
+- Doppelte Einträge (z. B. EA-Spiel über Steam) werden automatisch zusammengeführt
+
 ## 2.1.1
 - Aufgeräumter Preisvergleich: Genres hinter einem eigenen Knopf
 - Seitenleiste: Aktionen unten als kompakte Symbolleiste, Navigation scrollt bei vielen Sammlungen

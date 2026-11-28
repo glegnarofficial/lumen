@@ -244,6 +244,161 @@ def scan_ubisoft():
     return games
 
 
+# --------------------------------------------------------------------------- EA, Battle.net, Rockstar, Riot (über die Windows-Programmliste)
+PUBLISHERS = {
+    "electronic arts": "ea", "ea": "ea", "ea games": "ea", "ea sports": "ea", "respawn": "ea",
+    "blizzard entertainment": "battlenet", "activision": "battlenet", "activision blizzard": "battlenet",
+    "rockstar games": "rockstar",
+    "riot games": "riot", "riot games, inc": "riot",
+}
+_SKIP_NAMES = re.compile(r"(ea app|origin|battle\.net|rockstar games launcher|social club|riot client|vanguard|redistributable|"
+                         r"anti-?cheat|directx|visual c\+\+|easyanticheat|battleye|uninstall|update|launcher|"
+                         r"helper|overlay|sdk|runtime|driver|service)", re.I)
+_SKIP_EXE = re.compile(r"(unins|uninstall|cleanup|crash|report|setup|install|redist|vc_redist|dxsetup|launcher|helper|"
+                       r"easyanticheat|battleye|eac|touchup|activation)", re.I)
+BLIZZARD_CODES = {"overwatch": "Pro", "diablo iv": "Fen", "diablo iii": "D3", "diablo ii resurrected": "OSI",
+                  "world of warcraft": "WoW", "hearthstone": "WTCG", "starcraft ii": "S2", "starcraft": "S1",
+                  "heroes of the storm": "Hero", "warcraft iii": "W3", "diablo immortal": "ANBS",
+                  "call of duty": "Auks", "warcraft rumble": "GRY", "crash bandicoot 4": "WLBY"}
+
+
+def _uninstall_entries():
+    if not winreg:
+        return []
+    out = []
+    for root, path in ((HKLM, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+                       (HKLM, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+                       (HKCU, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")):
+        for sub in _reg_subkeys(root, path):
+            key = path + "\\" + sub
+            name = _reg_value(root, key, "DisplayName")
+            if not name:
+                continue
+            out.append({"key": sub, "name": str(name).strip(), "publisher": str(_reg_value(root, key, "Publisher") or ""),
+                        "location": _reg_value(root, key, "InstallLocation") or "",
+                        "icon": _reg_value(root, key, "DisplayIcon") or "",
+                        "uninstall": _reg_value(root, key, "UninstallString") or ""})
+    return out
+
+
+def _clean_path(p):
+    p = str(p or "").strip().strip('"')
+    return re.sub(r",\s*-?\d+$", "", p).strip('"')
+
+
+def _guess_exe(name, location, icon):
+    cand = _clean_path(icon)
+    if cand.lower().endswith(".exe") and Path(cand).is_file() and not _SKIP_EXE.search(Path(cand).name):
+        return cand
+    loc = Path(_clean_path(location))
+    if not loc.is_dir():
+        return None
+    exes = [p for p in list(loc.glob("*.exe")) + list(loc.glob("*/*.exe")) if not _SKIP_EXE.search(p.name)]
+    if not exes:
+        return None
+    want = re.sub(r"[^a-z0-9]", "", name.lower())
+    exes.sort(key=lambda p: (re.sub(r"[^a-z0-9]", "", p.stem.lower()) not in want and
+                             want not in re.sub(r"[^a-z0-9]", "", p.stem.lower()), -p.stat().st_size))
+    return str(exes[0])
+
+
+def scan_uninstall_launchers():
+    games, seen = [], set()
+    for e in _uninstall_entries():
+        source = PUBLISHERS.get(e["publisher"].lower().strip(" .")) or PUBLISHERS.get(e["publisher"].lower().split(",")[0].strip())
+        if not source or _SKIP_NAMES.search(e["name"]):
+            continue
+        if e["key"].lower().startswith("steam app") or "steam://" in e["uninstall"].lower():
+            continue  # über Steam installiert – kommt schon aus dem Steam-Scan
+        name = re.sub(r"\s*\((x64|64-bit|32-bit)\)\s*$", "", e["name"]).strip()
+        gid = f"{source}:{re.sub(r'[^a-z0-9]', '', name.lower())}"
+        if gid in seen:
+            continue
+        launch = None
+        if source == "riot":
+            m = re.search(r'"?([^"]*RiotClientServices\.exe)"?.*--uninstall-product=(\S+)', e["uninstall"])
+            if m:
+                launch = {"type": "exe", "target": m.group(1), "args": f"--launch-product={m.group(2)} --launch-patchline=live"}
+        if source == "battlenet":
+            code = next((c for k, c in BLIZZARD_CODES.items() if name.lower().startswith(k)), None)
+            if code:
+                launch = {"type": "uri", "target": f"battlenet://{code}"}
+        if not launch:
+            exe = _guess_exe(name, e["location"], e["icon"])
+            if not exe:
+                continue
+            launch = {"type": "exe", "target": exe, "args": "", "cwd": str(Path(exe).parent)}
+        seen.add(gid)
+        games.append({"id": gid, "name": name, "source": source,
+                      "install_dir": _clean_path(e["location"]) or str(Path(launch["target"]).parent),
+                      "launch": launch, "art": {}})
+    return games
+
+
+# --------------------------------------------------------------------------- Amazon Games
+def scan_amazon():
+    import sqlite3
+    db = Path(os.environ.get("LOCALAPPDATA", "")) / "Amazon Games" / "Data" / "Games" / "Sql" / "GameInstallInfo.sqlite"
+    if not db.is_file():
+        return []
+    games = []
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = con.execute("SELECT Id, ProductTitle, InstallDirectory, Installed FROM DbSet").fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return []
+    for gid, title, folder, installed in rows:
+        if not title or (installed is not None and not installed):
+            continue
+        games.append({"id": f"amazon:{gid}", "name": title, "source": "amazon", "install_dir": folder or "",
+                      "launch": {"type": "uri", "target": f"amazon-games://play/{gid}"}, "art": {}})
+    return games
+
+
+# --------------------------------------------------------------------------- Xbox / Microsoft Store (Game Pass)
+_XBOX_PS = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+Get-AppxPackage | Where-Object { -not $_.IsFramework -and $_.SignatureKind -eq 'Store' -and $_.InstallLocation -and
+  (Test-Path (Join-Path $_.InstallLocation 'MicrosoftGame.config')) } | ForEach-Object {
+  $m = Get-AppxPackageManifest $_
+  $cfg = [xml](Get-Content (Join-Path $_.InstallLocation 'MicrosoftGame.config') -Raw)
+  $title = $cfg.Game.ShellVisuals.DefaultDisplayName
+  if (-not $title -or $title -like 'ms-resource*') { $title = $m.Package.Properties.DisplayName }
+  [pscustomobject]@{ Name = $_.Name; Family = $_.PackageFamilyName; Loc = $_.InstallLocation;
+    App = @($m.Package.Applications.Application)[0].Id; Title = $title }
+} | ConvertTo-Json -Compress
+"""
+
+
+def scan_xbox():
+    if os.name != "nt":
+        return []
+    import subprocess
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _XBOX_PS],
+                             capture_output=True, text=True, timeout=40,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        data = json.loads(out or "[]")
+    except Exception:
+        return []
+    if isinstance(data, dict):
+        data = [data]
+    games = []
+    for d in data:
+        title = d.get("Title") or ""
+        if not title or title.startswith("ms-resource"):
+            title = re.sub(r"^[A-Za-z0-9]+\.", "", d.get("Name", "")).replace("-", " ")
+            title = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", title).strip()
+        if not d.get("Family") or not d.get("App"):
+            continue
+        games.append({"id": f"xbox:{d['Family']}", "name": title, "source": "xbox", "install_dir": d.get("Loc") or "",
+                      "launch": {"type": "uri", "target": f"shell:AppsFolder\\{d['Family']}!{d['App']}"}, "art": {}})
+    return games
+
+
 def galaxy_playtime():
     """Spielzeit aus der GOG-Galaxy-Datenbank (falls Galaxy installiert ist).
     Galaxy zählt auch Spiele anderer Stores mit, wenn sie dort verknüpft sind."""
@@ -288,16 +443,24 @@ def _apply_galaxy(games):
             g["steam_last_played"] = t[1]
 
 
-SCANNERS = (scan_steam, scan_epic, scan_gog, scan_ubisoft)
+SCANNERS = (scan_steam, scan_epic, scan_gog, scan_ubisoft, scan_uninstall_launchers, scan_amazon, scan_xbox)
 
 
 def scan_all():
+    """Alle Stores gleichzeitig durchsuchen (Xbox braucht ein paar Sekunden, der Rest ist schnell)."""
+    from concurrent.futures import ThreadPoolExecutor
     games = []
-    for scanner in SCANNERS:
-        try:
-            games.extend(scanner())
-        except Exception as exc:  # ein kaputter Store soll nicht alles stoppen
-            print(f"[Lumen] {scanner.__name__} fehlgeschlagen: {exc}")
+    with ThreadPoolExecutor(max_workers=len(SCANNERS)) as pool:
+        futures = [(sc, pool.submit(sc)) for sc in SCANNERS]
+        for scanner, fut in futures:
+            try:
+                games.extend(fut.result(timeout=60))
+            except Exception as exc:  # ein kaputter Store soll nicht alles stoppen
+                print(f"[Lumen] {scanner.__name__} fehlgeschlagen: {exc}")
+    # Doppelte Einträge vermeiden: Store-Scans haben Vorrang vor der Windows-Programmliste
+    primary = {re.sub(r"[^a-z0-9]", "", g["name"].lower()) for g in games if g["source"] in ("steam", "epic", "gog", "ubisoft")}
+    games = [g for g in games if g["source"] in ("steam", "epic", "gog", "ubisoft")
+             or re.sub(r"[^a-z0-9]", "", g["name"].lower()) not in primary]
     try:
         _apply_galaxy(games)
     except Exception:

@@ -1,12 +1,12 @@
 # Lumen – ein Launcher für alle deine Spiele
 
-> Steam, Epic, GOG, Ubisoft und eigene Spiele in einer cleanen Bibliothek – dazu Preisvergleich in Euro, Wunschliste mit Preisalarm, Bewertungen und ein Check, wie gut ein Spiel auf deinem PC läuft.
+> Steam, Epic, GOG, Ubisoft, EA, Battle.net, Rockstar, Riot, Amazon, Xbox und eigene Spiele in einer cleanen Bibliothek – dazu Preisvergleich in Euro, Wunschliste mit Preisalarm, Bewertungen und ein Check, wie gut ein Spiel auf deinem PC läuft.
 
 **Download:** oben auf **Code → Download ZIP**, entpacken, `Lumen_starten.bat` doppelklicken.
 Updates holt sich Lumen danach automatisch von hier (Knopf **Updates** unten links).
 
 
-Lumen sammelt deine installierten Spiele aus **Steam, Epic Games, GOG und Ubisoft Connect** automatisch in einer aufgeräumten Bibliothek. Jede andere `.exe` (z. B. Minecraft, Battle.net- oder EA-Spiele) kannst du per Klick ergänzen.
+Lumen sammelt deine installierten Spiele aus **Steam, Epic Games, GOG, Ubisoft Connect, EA App, Battle.net, Rockstar, Riot, Amazon Games und Xbox/Game Pass** automatisch in einer aufgeräumten Bibliothek. Jede andere `.exe` (z. B. Minecraft) kannst du per Klick ergänzen.
 
 ## Starten
 
@@ -202,7 +202,7 @@ Favoriten, Spielzeiten, eigene Spiele und Cover liegen in `%APPDATA%\Lumen`. Wen
 
 - Steam-, EA-, Ubisoft- und Battle.net-Spiele brauchen weiterhin ihren Launcher im Hintergrund – Lumen startet ihn automatisch mit. GOG-Spiele starten direkt.
 - „Zuletzt gespielt“ und „x× gestartet“ zählt Lumen selbst, also nur für Starts über Lumen.
-- Nicht automatisch erkannt werden: EA App, Battle.net, Xbox/Game Pass, Amazon Games und Heroic. Diese Spiele einfach über „Spiel hinzufügen“ ergänzen (die `.exe` oder eine Desktop-Verknüpfung auswählen).
+- EA-, Rockstar- und Riot-Spiele findet Lumen über die Windows-Programmliste, Battle.net-Spiele starten über den Battle.net-Launcher. Fehlt etwas (z. B. Heroic), einfach über „Spiel hinzufügen“ ergänzen.
 - Beim Gestalten hilft: `ui/index.html` lässt sich auch direkt im Browser öffnen – dann zeigt Lumen Beispieldaten.
 - Debug-Modus mit Entwicklertools: vor dem Start `set LUMEN_DEBUG=1`.
 
