@@ -1,5 +1,9 @@
 # Was ist neu in Lumen
 
+## 2.4.0
+- Großbild-Modus (F11 oder Select am Controller): Vollbild, große Cover, ideal für Fernseher und Couch
+- Daten sichern und wiederherstellen (Einstellungen) – Bibliothek, Favoriten, Sammlungen, Wunschliste und Einstellungen
+
 ## 2.3.0
 - Listenansicht für die Bibliothek mit Spalten (Spielzeit, zuletzt gespielt, Größe, PC-Check) – Klick auf die Spaltenüberschrift sortiert
 - Nach dem Schließen der Detailansicht bleibt die Auswahl auf dem Spiel (praktisch mit Tastatur/Controller)

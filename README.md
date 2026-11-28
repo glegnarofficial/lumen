@@ -61,6 +61,8 @@ Eigene Gruppen wie „Mit Freunden“ oder „Story-Spiele“: Rechtsklick auf e
 | `F5` | neu scannen |
 | `?` | alle Tastenkürzel |
 
+**Großbild-Modus:** `F11` (oder Select/View am Controller) – Vollbild ohne Seitenleiste, große Cover, perfekt für den Fernseher.
+
 **Controller** (Xbox/PlayStation): Steuerkreuz/Stick bewegen, A öffnen/spielen, B zurück, LB/RB Ansicht wechseln, Y Favorit.
 
 Findet die Bibliothekssuche nichts, bietet Lumen an, das Spiel direkt im Preisvergleich zu suchen.
@@ -72,6 +74,7 @@ Findet die Bibliothekssuche nichts, bietet Lumen an, das Spiel direkt im Preisve
 - **Windows-Benachrichtigungen** bei Preisalarmen
 - **Neue Gratis-Spiele melden**
 - **Akzentfarbe** (Lila, Blau, Grün, Rot, Orange, Pink)
+- **Daten sichern / wiederherstellen** – eine JSON-Datei mit Bibliothek, Favoriten, Sammlungen, Wunschliste und Einstellungen
 
 ## Bedienung
 

@@ -706,6 +706,17 @@ function bindEvents() {
     if (!b) return;
     savePref('accent', b.dataset.accent); applyAccent(b.dataset.accent); renderSwatches();
   });
+  $('#data-export').onclick = async () => {
+    const r = await api('data_export');
+    if (r && r.ok) toast('Sicherung gespeichert', 'download'); else if (r) toast(r.error, 'alert', true);
+  };
+  $('#data-import').onclick = async () => {
+    const r = await api('data_import');
+    if (!r) return;
+    if (!r.ok) { toast(r.error, 'alert', true); return; }
+    toast('Sicherung wiederhergestellt – Lumen lädt neu …', 'refresh');
+    setTimeout(() => location.reload(), 900);
+  };
   $('#sys-redetect').onclick = async () => {
     $('#sys-box').innerHTML = '<div class="loading-row" style="padding:12px"><div class="spinner"></div>Erkenne Hardware …</div>';
     state.system = await api('system_redetect'); renderSystemBox();
@@ -755,6 +766,7 @@ function bindEvents() {
     if ((e.ctrlKey || e.metaKey) && /^[1-5]$/.test(e.key)) { e.preventDefault(); goView(['home', 'all', 'favorites', 'shop', 'wishlist'][+e.key - 1]); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); return; }
     if (e.key === 'F5') { e.preventDefault(); rescan(); return; }
+    if (e.key === 'F11') { e.preventDefault(); toggleCouch(); return; }
     if (!$('#lightbox').hidden) {
       if (e.key === 'ArrowRight') { e.preventDefault(); stepShot(1); return; }
       if (e.key === 'ArrowLeft') { e.preventDefault(); stepShot(-1); return; }
@@ -1678,6 +1690,16 @@ function openCollectionMenu(g, x, y) {
   m.style.top = Math.min(y, innerHeight - r.height - 10) + 'px';
 }
 
+/* ======================================================================= Großbild-Modus */
+function toggleCouch() {
+  const on = !document.body.classList.contains('couch');
+  document.body.classList.toggle('couch', on);
+  api('win_fullscreen').catch(() => {});
+  if (on && !['home', 'all', 'favorites', 'recent', 'backlog'].includes(state.view)) goView('all');
+  setTimeout(() => { movePill(); moveFocus('down'); }, 350);
+  toast(on ? 'Großbild-Modus – F11 zum Beenden' : 'Großbild-Modus beendet', 'gamepad');
+}
+
 /* ======================================================================= Zufallsspiel */
 function randomGame() {
   const pool = state.games.filter((g) => !g.hidden);
@@ -1746,6 +1768,7 @@ function pollGamepad() {
     setTimeout(() => moveFocus('down'), 380);
   }
   if (edge(9)) goView('home'); // Start
+  if (edge(8)) toggleCouch(); // Select/View: Großbild-Modus
   pad.prev = pressed;
   requestAnimationFrame(pollGamepad);
 }
@@ -1849,7 +1872,8 @@ const Mock = (() => {
     rename_game: (id, name) => { g(id).name = name; return wait({ ...g(id) }); },
     add_game: () => wait(null), set_cover: () => wait(null), reset_cover: (id) => wait({ ...g(id) }),
     remove_game: () => wait(true), open_folder: () => wait({ ok: true }),
-    win_minimize() {}, win_toggle_maximize() {}, win_close() {},
+    win_minimize() {}, win_toggle_maximize() {}, win_close() {}, win_fullscreen: () => wait(true),
+    data_export: () => wait({ ok: true }), data_import: () => wait(null),
     get_settings: () => wait({ itadKey: '', country: 'DE', currency: 'EUR', cheapshark: true, sources: { steam: true, gog: true, epic: true, itad: false, cheapshark: true, itch: true, freetogame: true, gamerpower: true, github: true } }),
     save_settings: (v) => wait({ ok: true, itadKey: v.itadKey, country: v.country, currency: 'EUR', cheapshark: v.cheapshark, sources: { steam: true, gog: true, epic: true, itad: !!v.itadKey, cheapshark: v.cheapshark, itch: true, freetogame: true, gamerpower: true, github: true } }),
     open_url: () => wait(true),

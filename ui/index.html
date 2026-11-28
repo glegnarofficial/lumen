@@ -263,6 +263,11 @@
       </label>
       <div class="accent-row"><span>Akzentfarbe</span><div class="swatches" id="swatches"></div></div>
       <p class="hint" style="margin-top:12px">Tastenkürzel anzeigen: <kbd>?</kbd> · Xbox-/PlayStation-Controller werden unterstützt.</p>
+      <div class="data-row">
+        <span>Daten sichern</span>
+        <button type="button" class="btn-ghost sm" id="data-export"><span data-icon="download"></span>Exportieren</button>
+        <button type="button" class="btn-ghost sm" id="data-import"><span data-icon="folder"></span>Wiederherstellen</button>
+      </div>
       <p class="muted section-gap">Cover &amp; Bilder</p>
       <label class="field">
         <span>SteamGridDB API-Key <em>(optional, kostenlos – findet Cover für fast jedes Spiel)</em></span>
@@ -347,6 +352,7 @@
         <kbd>Win ← / →</kbd><span>Fenster links/rechts andocken</span>
         <kbd>Win ↑</kbd><span>Vollbild (oder Fenster an den oberen Rand ziehen)</span>
         <kbd>?</kbd><span>Diese Übersicht</span>
+        <kbd>F11</kbd><span>Großbild-Modus (Couch / Fernseher) an/aus</span>
         <kbd>← ↑ → ↓</kbd><span>Zwischen Spielen bewegen</span>
         <kbd>🎮 A / B</kbd><span>Öffnen / Zurück · LB/RB: Ansicht wechseln · Y: Favorit</span>
       </div>
@@ -381,6 +387,8 @@
       <div class="settings-actions"><button type="button" class="btn-primary" data-close>Los geht's</button></div>
     </div>
   </div>
+
+  <div class="couch-bar" id="couch-bar"><span><kbd>←↑→↓</kbd> bewegen</span><span><kbd>Enter</kbd>/<kbd>A</kbd> öffnen</span><span><kbd>Esc</kbd>/<kbd>B</kbd> zurück</span><span><kbd>LB</kbd> <kbd>RB</kbd> Ansicht</span><span><kbd>F11</kbd> beenden</span></div>
 
   <div class="menu" id="menu" hidden></div>
   <div class="toasts" id="toasts"></div>

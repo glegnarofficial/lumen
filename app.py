@@ -996,6 +996,52 @@ class Api:
             self._window.maximize()
         self._maximized = not self._maximized
 
+    def win_fullscreen(self):
+        self._window.toggle_fullscreen()
+        return True
+
+    # ------------------------------------------------------------------ Sicherung
+    def data_export(self):
+        try:
+            result = self._window.create_file_dialog(_dialog("SAVE"), save_filename=f"lumen-sicherung-{time.strftime('%Y-%m-%d')}.json",
+                                                     file_types=("Lumen-Sicherung (*.json)",))
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if not result:
+            return None
+        path = Path(result[0] if isinstance(result, (list, tuple)) else result)
+        data = {k: v for k, v in self._state.items() if k not in ("art", "last_scan")}
+        data["_lumen_backup"] = {"version": VERSION, "date": time.time()}
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
+        return {"ok": True, "path": str(path)}
+
+    def data_import(self):
+        path = self._pick_file(("Lumen-Sicherung (*.json)",))
+        if not path:
+            return None
+        try:
+            data = json.loads(path.read_text("utf-8"))
+        except Exception:
+            return {"ok": False, "error": "Die Datei ist keine gültige Lumen-Sicherung."}
+        if not isinstance(data, dict) or "_lumen_backup" not in data:
+            return {"ok": False, "error": "Die Datei ist keine Lumen-Sicherung."}
+        try:  # aktuellen Stand vorher sichern
+            (DATA_DIR / f"library_vor_import_{time.strftime('%Y%m%d_%H%M%S')}.json").write_text(
+                json.dumps(self._state, ensure_ascii=False), "utf-8")
+        except Exception:
+            pass
+        data.pop("_lumen_backup", None)
+        with self._lock:
+            keep = {k: self._state[k] for k in ("art", "last_scan", "hardware") if k in self._state}
+            self._state.clear()
+            self._state.update(data)
+            self._state.update(keep)
+            for key, default in (("user", {}), ("manual", []), ("art", {}), ("wishlist", {}), ("collections", []), ("settings", {})):
+                self._state.setdefault(key, default)
+        self._save()
+        self._scan()
+        return {"ok": True}
+
     def win_close(self):
         self._window.destroy()
 
