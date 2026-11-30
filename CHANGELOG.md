@@ -1,5 +1,9 @@
 # Was ist neu in Lumen
 
+## 2.12.3
+- RGB-Beleuchtung: Licht geht beim Herunterfahren und Neustarten jetzt automatisch aus (abschaltbar unter „Geräte & Anschlüsse“)
+- Neu: optional Licht aus, wenn Lumen beendet wird
+
 ## 2.12.2
 - Lüftersteuerung: Die Standard-Konfiguration von Fan Control wird jetzt als Profil angezeigt, mit Hinweis, wie du ein zweites Profil fürs Spielen anlegst
 

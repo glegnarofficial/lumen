@@ -180,6 +180,27 @@ def _rgb_plugin():
 
 check("RGB-Plugin (OpenRGB-Testserver)", _rgb_plugin)
 
+
+def _shutdown_watch():
+    import ctypes
+    import winutil
+    hit = []
+    assert winutil.watch_shutdown(lambda: hit.append(time.time()))
+    hwnd = None
+    for _ in range(30):
+        hwnd = ctypes.windll.user32.FindWindowW(winutil.SHUTDOWN_CLASS, None)
+        if hwnd:
+            break
+        time.sleep(0.1)
+    assert hwnd, "Fenster nicht gefunden"
+    res = ctypes.windll.user32.SendMessageW(hwnd, 0x0011, 0, 0)  # WM_QUERYENDSESSION
+    time.sleep(0.2)
+    assert hit and res == 1, (hit, res)
+    return {"fenster": bool(hwnd), "rueckmeldung": res, "ausgeloest": len(hit)}
+
+
+check("Herunterfahren erkennen (RGB aus)", _shutdown_watch)
+
 # ---- Diagnose: Rohdaten einzelner Endpunkte
 import urllib.request  # noqa: E402
 

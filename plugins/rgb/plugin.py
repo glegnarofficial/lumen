@@ -417,7 +417,29 @@ class RGBPlugin:
             else:
                 self._dirty.wait(1.0)
 
+    def lights_off(self):
+        """Alle gesteuerten LEDs schwarz schalten (z. B. vor dem Herunterfahren)."""
+        if not self.connected:
+            return False
+        self._paused.set()
+        time.sleep(0.12)
+        ok = True
+        for d in self.enabled_devices():
+            try:
+                self.client.set_leds(d.idx, [(0, 0, 0)] * d.leds)
+            except (OSError, OpenRGBError):
+                ok = False
+        time.sleep(0.15)  # Controller Zeit zum Übernehmen geben
+        return ok
+
+    def on_shutdown(self):
+        if self.ctx.get("off_on_shutdown", True):
+            self.lights_off()
+        self._stop.set()
+
     def stop(self):
+        if self.ctx.get("off_on_exit", False):
+            self.lights_off()
         self._stop.set()
         self._dirty.set()
         self.client.close()
@@ -559,6 +581,11 @@ class RGBPlugin:
                                        "label": f"{z['name']} – {d.name}", "value": z["count"], "min": z["min"], "max": z["max"], "step": 1, "unit": "LEDs",
                                        "hint": "Anschluss für RGB-Lüfter/LED-Streifen. Anzahl aller LEDs an diesem Anschluss (Lüfter × LEDs pro Lüfter)."})
             dev_blocks.append({"type": "buttons", "items": [{"label": "Geräte neu einlesen", "action": "rescan", "icon": "refresh"}]})
+            dev_blocks.insert(0, {"type": "toggle", "key": "off_on_shutdown", "label": "Licht aus beim Herunterfahren",
+                                  "value": bool(self.ctx.get("off_on_shutdown", True)),
+                                  "hint": "Schaltet alle LEDs aus, kurz bevor Windows herunterfährt oder neu startet – sonst bleibt auf manchen Mainboards die letzte Farbe an."})
+            dev_blocks.insert(1, {"type": "toggle", "key": "off_on_exit", "label": "Licht aus, wenn Lumen beendet wird",
+                                  "value": bool(self.ctx.get("off_on_exit", False))})
             blocks.append({"type": "group", "id": "devices", "title": "Geräte & Anschlüsse", "icon": "bulb", "collapsed": not empty,
                            "sub": f"{len(self.devices)} Geräte · {sum(d.leds for d in self.devices)} LEDs", "blocks": dev_blocks})
         return blocks
@@ -582,7 +609,7 @@ class RGBPlugin:
             elif key == "effect" and value in dict(EFFECTS):
                 self.ctx.set("effect", value)
                 self.ctx.set("preset", "custom")
-            elif key == "match_game":
+            elif key in ("match_game", "off_on_shutdown", "off_on_exit"):
                 self.ctx.set(key, bool(value))
             elif key == "game_preset":
                 self.ctx.set(key, value or None)

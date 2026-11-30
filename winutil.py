@@ -190,3 +190,64 @@ def toast(title: str, body: str) -> bool:
         return True
     except Exception:
         return False
+
+
+# --------------------------------------------------------------------------- Herunterfahren erkennen
+SHUTDOWN_CLASS = "LumenShutdownWatcher"
+_shutdown_refs = []  # Fensterprozedur am Leben halten
+
+
+def watch_shutdown(callback) -> bool:
+    """Ruft callback() auf, sobald Windows herunterfährt, neu startet oder abmeldet.
+
+    Dafür braucht es ein unsichtbares, normales Fenster (reine Nachrichtenfenster bekommen
+    die Rundmeldung WM_QUERYENDSESSION nicht).
+    """
+    if not IS_WIN:
+        return False
+    import threading
+
+    def run():
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+        LRESULT = ctypes.c_ssize_t
+        WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+        user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        user32.DefWindowProcW.restype = LRESULT
+        fired = {"done": False}
+
+        def proc(hwnd, msg, wparam, lparam):
+            if msg in (0x0011, 0x0016) and not fired["done"]:  # WM_QUERYENDSESSION / WM_ENDSESSION
+                if msg == 0x0011 or wparam:
+                    fired["done"] = True
+                    try:
+                        callback()
+                    except Exception:
+                        pass
+                if msg == 0x0011:
+                    return 1  # Herunterfahren nicht aufhalten
+            return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+        wndproc = WNDPROC(proc)
+        _shutdown_refs.append(wndproc)
+
+        class WNDCLASSW(ctypes.Structure):
+            _fields_ = [("style", wintypes.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int),
+                        ("hInstance", wintypes.HINSTANCE), ("hIcon", wintypes.HICON), ("hCursor", wintypes.HANDLE),
+                        ("hbrBackground", wintypes.HBRUSH), ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR)]
+        hinst = kernel32.GetModuleHandleW(None)
+        wc = WNDCLASSW()
+        wc.lpfnWndProc = wndproc
+        wc.hInstance = hinst
+        wc.lpszClassName = SHUTDOWN_CLASS
+        user32.RegisterClassW(ctypes.byref(wc))
+        user32.CreateWindowExW.restype = wintypes.HWND
+        hwnd = user32.CreateWindowExW(0, SHUTDOWN_CLASS, "Lumen", 0, 0, 0, 0, 0, None, None, hinst, None)
+        if not hwnd:
+            return
+        msg = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+
+    threading.Thread(target=run, daemon=True, name="lumen-shutdown").start()
+    return True

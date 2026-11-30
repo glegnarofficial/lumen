@@ -396,6 +396,16 @@ class PluginManager:
                 traceback.print_exc()
         self._update_watcher()
 
+    def shutdown(self):
+        """Windows fährt herunter: Plugins dürfen noch schnell aufräumen (z. B. Licht aus)."""
+        for pid, inst in list(self.loaded.items()):
+            fn = getattr(inst, "on_shutdown", None)
+            if fn:
+                try:
+                    fn()
+                except Exception:  # noqa: BLE001
+                    traceback.print_exc()
+
     def stop_all(self):
         for pid in list(self.loaded):
             self.unload(pid)

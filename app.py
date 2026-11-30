@@ -1373,6 +1373,7 @@ def main():
     window.events.closing += on_closing
     threading.Thread(target=api._wish_scheduler, daemon=True).start()
     threading.Thread(target=api._plugins.load_all, daemon=True).start()
+    winutil.watch_shutdown(api._plugins.shutdown)
     start_args = {"http_server": True, "debug": os.environ.get("LUMEN_DEBUG") == "1"}
     try:
         import inspect
