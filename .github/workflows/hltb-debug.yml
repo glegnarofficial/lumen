@@ -1,0 +1,16 @@
+name: HLTB Debug
+on:
+  push:
+    branches: [spielseite]
+    paths: [tools/hltb_debug.py, gameinfo.py, .github/workflows/hltb-debug.yml]
+jobs:
+  dbg:
+    runs-on: windows-latest
+    env: { PYTHONIOENCODING: utf-8, PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: pip install certifi truststore
+      - run: python tools/hltb_debug.py
+      - run: python -c "import gameinfo,json; print(json.dumps(gameinfo.howlongtobeat('Portal 2'))); print(gameinfo._hltb_api)"
