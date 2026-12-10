@@ -13,4 +13,3 @@ jobs:
         with: { python-version: "3.13" }
       - run: pip install certifi truststore
       - run: python tools/hltb_debug.py
-      - run: python -c "import gameinfo,json; print(json.dumps(gameinfo.howlongtobeat('Portal 2'))); print(gameinfo._hltb_api)"

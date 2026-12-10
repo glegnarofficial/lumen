@@ -220,20 +220,22 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def hltb_candidates(js: str) -> list[tuple[str, str]]:
-    """Mögliche Such-Adressen aus dem Webseiten-Skript: [(endpunkt, schlüssel)]."""
+def hltb_candidates(js: str) -> list[str]:
+    """Mögliche Such-Adressen aus den Webseiten-Skripten, z. B. ['search/site'] oder ['search/4b4c…']."""
     found = []
-    # z. B. fetch("/api/search/".concat("4b4c").concat("dd5e"), {…method:"POST"…})
-    for m in re.finditer(r'["\']/api/([a-zA-Z0-9_]+)/["\']((?:\s*\.concat\(\s*["\'][a-zA-Z0-9_]+["\']\s*\))+)', js):
-        key = "".join(re.findall(r'concat\(\s*["\']([a-zA-Z0-9_]+)["\']', m.group(2)))
-        found.append((m.group(1), key))
-    # z. B. fetch("/api/seek/abcd1234", {method:"POST"})  oder  fetch("/api/finder", …POST…)
-    for m in re.finditer(r'fetch\(\s*["\']/api/([a-zA-Z0-9_]+)(?:/([a-zA-Z0-9_]+))?["\']\s*,\s*\{(?:(?!fetch\()[\s\S]){0,400}?method\s*:\s*["\']POST', js, re.S):
-        found.append((m.group(1), m.group(2) or ""))
+    # neu (2025/26): fetch(`/api/search/site/init?t=${Date.now()}`) + fetch("/api/search/site",{method:"POST",…})
+    found += re.findall(r'/api/([a-zA-Z0-9_/]+?)/init\?t=', js)
+    # alt: fetch("/api/search/".concat("4b4c").concat("dd5e"), {…method:"POST"…})
+    for m in re.finditer(r'["\'`]/api/([a-zA-Z0-9_]+)/["\'`]((?:\s*\.concat\(\s*["\'][a-zA-Z0-9_]+["\']\s*\))+)', js):
+        found.append(m.group(1) + "/" + "".join(re.findall(r'concat\(\s*["\']([a-zA-Z0-9_]+)["\']', m.group(2))))
+    # allgemein: fetch("/api/seek/abcd1234", {…method:"POST"…})
+    for m in re.finditer(r'fetch\(\s*["\'`]/api/([a-zA-Z0-9_/]+)["\'`]\s*,\s*\{(?:(?!fetch\()[\s\S]){0,400}?method\s*:\s*["\']POST', js):
+        found.append(m.group(1))
     out = []
-    for ep, key in found:
-        if ep not in ("user", "users", "login", "logout", "submit", "error", "ads") and (ep, key) not in out:
-            out.append((ep, key))
+    for path in found:
+        first = path.split("/")[0]
+        if first in ("search", "seek", "find", "finder", "lookup", "s", "locate") and path not in out:
+            out.append(path)
     return out
 
 
@@ -244,7 +246,7 @@ def _hltb_payload(name: str) -> bytes:
             "games": {"userId": 0, "platform": "", "sortCategory": "popular", "rangeCategory": "main",
                       "rangeTime": {"min": None, "max": None},
                       "gameplay": {"perspective": "", "flow": "", "genre": "", "difficulty": ""},
-                      "rangeYear": {"min": "", "max": ""}, "modifier": ""},
+                      "rangeYear": {"min": "", "max": ""}, "year": {"min": "", "max": ""}, "modifier": ""},
             "users": {"sortCategory": "postcount"}, "lists": {"sortCategory": "follows"},
             "filter": "", "sort": 0, "randomizer": 0},
         "useCache": True,
@@ -258,12 +260,11 @@ def _hltb_headers(extra=None):
     return h
 
 
-def _hltb_discover() -> list[tuple[str, str]]:
+def _hltb_discover() -> list[str]:
     page = _get(HLTB + "/", {"Referer": HLTB + "/"})
-    scripts = re.findall(r'src="([^"]+?_next/static/chunks/[^"]+?\.js)"', page)
-    scripts.sort(key=lambda s: ("_app-" not in s and "pages/" not in s))
+    scripts = [s for s in re.findall(r'src="([^"]+?\.js)"', page) if "/_next/" in s]
     cands = []
-    for src in scripts[:25]:
+    for src in scripts[:40]:
         url = src if src.startswith("http") else HLTB + src
         try:
             js = _get(url, {"Referer": HLTB + "/"})
@@ -272,47 +273,47 @@ def _hltb_discover() -> list[tuple[str, str]]:
         for c in hltb_candidates(js):
             if c not in cands:
                 cands.append(c)
-        if cands and "_app-" in src:
+        if cands:
             break
-    for ep in ("search", "seek", "finder", "find", "lookup", "s"):
-        if (ep, "") not in cands:
-            cands.append((ep, ""))
+    for path in ("search/site", "search", "seek", "finder"):
+        if path not in cands:
+            cands.append(path)
     return cands
 
 
-def _hltb_token(ep: str) -> dict:
-    """Neuere Versionen der Seite wollen vorher einen kurzlebigen Schlüssel (…/init)."""
+def _hltb_token(path: str) -> dict:
+    """Die Seite will vorher einen kurzlebigen Schlüssel: GET /api/<pfad>/init → {token}."""
     try:
-        data = json.loads(_get(f"{HLTB}/api/{ep}/init?t={int(time.time() * 1000)}", _hltb_headers(), timeout=10))
+        data = json.loads(_get(f"{HLTB}/api/{path}/init?t={int(time.time() * 1000)}", _hltb_headers(), timeout=10))
     except (InfoError, ValueError):
         return {}
     tok = data.get("token") if isinstance(data, dict) else None
-    return {"x-auth-token": tok} if tok else {}
+    return {"x-auth-token": str(tok)} if tok else {}
 
 
-def _hltb_try(ep: str, key: str, name: str):
-    headers = _hltb_headers(_hltb_token(ep))
-    urls = [f"{HLTB}/api/{ep}/{key}"] if key else []
-    urls.append(f"{HLTB}/api/{ep}")
-    for url in urls:
-        try:
-            data = json.loads(_get(url, headers, data=_hltb_payload(name), timeout=12))
-        except (InfoError, ValueError):
-            continue
-        if isinstance(data, dict) and isinstance(data.get("data"), list):
-            return data["data"], url
-    return None, None
+def _hltb_try(path: str, name: str, token: dict | None = None):
+    token = _hltb_token(path) if token is None else token
+    try:
+        data = json.loads(_get(f"{HLTB}/api/{path}", _hltb_headers(token), data=_hltb_payload(name), timeout=12))
+    except (InfoError, ValueError):
+        return None, token
+    if isinstance(data, dict) and isinstance(data.get("data"), list):
+        return data["data"], token
+    return None, token
 
 
 def hltb_search(name: str) -> list[dict]:
-    if _hltb_api.get("ep"):
-        rows, _ = _hltb_try(_hltb_api["ep"], _hltb_api.get("key", ""), name)
+    if _hltb_api.get("path"):
+        rows, tok = _hltb_try(_hltb_api["path"], name, _hltb_api.get("token"))
+        if rows is None and _hltb_api.get("token"):  # Schlüssel abgelaufen → neu holen
+            rows, tok = _hltb_try(_hltb_api["path"], name)
         if rows is not None:
+            _hltb_api["token"] = tok
             return rows
-    for ep, key in _hltb_discover():
-        rows, url = _hltb_try(ep, key, name)
+    for path in _hltb_discover():
+        rows, tok = _hltb_try(path, name)
         if rows is not None:
-            _hltb_api.update({"ep": ep, "key": key, "url": url})
+            _hltb_api.update({"path": path, "token": tok})
             return rows
     raise InfoError("HowLongToBeat hat nicht geantwortet")
 

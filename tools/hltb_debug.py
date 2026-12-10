@@ -21,12 +21,18 @@ print("SCRIPTS", scripts)
 for src in scripts:
     url = src if src.startswith("http") else H + src
     s, js = get(url)
-    hits = sorted(set(re.findall(r'.{0,160}/api/[a-zA-Z0-9_]+.{0,260}', js)))
+    i = js.find('/api/search/site"')
+    if i > 0: print("PAYLOAD-CONTEXT", js[max(0, i - 1500):i + 200])
+    hits = []
     if hits:
         print("==", src, s, len(js))
         for h in hits[:12]:
             print("   ", h.replace("\n", " "))
 print("CANDS", gameinfo._hltb_discover())
-for ep in ["search", "seek", "finder", "find", "lookup", "s", "locate", "ouija", "bleed"]:
-    s, t = get(f"{H}/api/{ep}/init?t={int(time.time()*1000)}")
-    print("INIT", ep, s, t[:200])
+print("TOKEN", gameinfo._hltb_token("search/site"))
+for n in ["Portal 2", "Baldur's Gate 3", "Elden Ring"]:
+    try:
+        print("RES", n, gameinfo.howlongtobeat(n))
+    except Exception as e:
+        print("ERR", n, e)
+print("API", gameinfo._hltb_api)

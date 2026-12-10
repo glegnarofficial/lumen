@@ -61,10 +61,12 @@ def test_account_ids():
 
 def test_hltb_candidates():
     js = ('a=fetch("/api/search/".concat("4b4cbe").concat("570602c88660f7"),{method:"POST",body:x});'
-          'b=fetch("/api/user/abc",{method:"POST"});c=fetch("/api/seek/d3adb33f",{headers:{},method:"POST"})')
+          'b=fetch("/api/user/abc",{method:"POST"});c=fetch("/api/seek/d3adb33f",{headers:{},method:"POST"});'
+          'd=await fetch(`/api/search/site/init?t=${Date.now()}`);r=await fetch("/api/search/site",{method:"POST",headers:{}})')
     c = gameinfo.hltb_candidates(js)
-    assert ("search", "4b4cbe570602c88660f7") in c and ("seek", "d3adb33f") in c
-    assert all(ep != "user" for ep, _ in c)
+    assert c[0] == "search/site"
+    assert "search/4b4cbe570602c88660f7" in c and "seek/d3adb33f" in c
+    assert all(not p.startswith("user") for p in c)
 
 
 def test_hltb_pick():
