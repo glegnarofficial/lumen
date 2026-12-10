@@ -60,6 +60,9 @@ const ICONS = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/><circle cx="12" cy="12" r="6.6"/></svg>',
   tag: '<svg viewBox="0 0 24 24"><path d="M3.5 12.6V4.8a1.3 1.3 0 0 1 1.3-1.3h7.8l8 8a1.8 1.8 0 0 1 0 2.6l-6.6 6.6a1.8 1.8 0 0 1-2.6 0z"/><circle cx="8.3" cy="8.3" r="1.5"/></svg>',
   external: '<svg viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18V7a1.5 1.5 0 0 1 1.5-1.5h4"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.4M12 13.5V17M8.5 20h7M9.5 17h5v3h-5z"/></svg>',
+  hourglass: '<svg viewBox="0 0 24 24"><path d="M7 3.5h10M7 20.5h10M8 3.5v3.2a4 4 0 0 0 1.6 3.2L12 12l2.4-2.1A4 4 0 0 0 16 6.7V3.5M8 20.5v-3.2a4 4 0 0 1 1.6-3.2L12 12l2.4 2.1a4 4 0 0 1 1.6 3.2v3.2"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
   alert: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 16h.01"/></svg>',
 };
 
@@ -524,7 +527,9 @@ function renderSkeleton() {
 /* ======================================================================= Detailansicht */
 function openDetail(g) {
   if (!state.detail) state.returnFocus = document.activeElement;
+  const same = state.detail === g.id && !$('#detail').hidden;
   state.detail = g.id;
+  if (!same) state.dInfo = { ach: null, hltb: null };
   const d = $('#detail');
   const src = SOURCES[g.source] || SOURCES.manual;
 
@@ -543,14 +548,19 @@ function openDetail(g) {
   $('#d-title').textContent = g.name;
   updateDetailMeta(g);
   const extra = $('#d-extra');
+  const side = $('#d-side');
   extra.innerHTML = '';
+  side.innerHTML = '';
+  loadDetailInfo(g);
   if (g.appid) {
-    extra.innerHTML = '<div class="perf-panel loading compact"><div class="spinner"></div>Prüfe Leistung auf deinem PC …</div>';
+    side.insertAdjacentHTML('beforeend', '<div class="perf-panel loading compact" id="d-perf"><div class="spinner"></div>Prüfe Leistung auf deinem PC …</div>');
     api('perf_detail', g.appid).then((r) => {
       if (state.detail !== g.id) return;
       const ratings = [r.rating, r.metacritic ? { pct: r.metacritic, source: 'Metacritic', count: 0 } : null].filter(Boolean);
-      extra.innerHTML = `${r.description ? `<p class="detail-desc">${esc(r.description)}</p>` : ''}<div class="ratings">${ratingsBlock(ratings)}</div>${galleryHtml(r.screenshots)}${r.perf ? perfPanel(r.perf, r.system) : ''}`;
-      hydrateIcons(extra);
+      extra.insertAdjacentHTML('afterbegin', `<div class="d-about">${r.description ? `<p class="detail-desc">${esc(r.description)}</p>` : ''}<div class="ratings">${ratingsBlock(ratings)}</div>${galleryHtml(r.screenshots)}</div>`);
+      const slot = $('#d-perf');
+      if (slot) { if (r.perf) slot.outerHTML = `<div id="d-perf">${perfPanel(r.perf, r.system)}</div>`; else slot.remove(); }
+      hydrateIcons(extra); hydrateIcons(side);
       bindGallery(extra, r.screenshots || []);
       api('news', g.appid).then((items) => {
         if (state.detail !== g.id || !items || !items.length) return;
@@ -559,22 +569,118 @@ function openDetail(g) {
         hydrateIcons(extra);
       }).catch(() => {});
       if (r.perf) perfCache[g.appid] = { level: r.perf.level, title: r.perf.title };
-    }).catch(() => { extra.innerHTML = ''; });
+    }).catch(() => { const slot = $('#d-perf'); if (slot) slot.remove(); });
   }
   showEl(d);
-  d.scrollTop = 0;
+  if (!same) d.scrollTop = 0;
   $('#d-play').innerHTML = g.installed === false ? `${icon('download')}Installieren` : `${icon('play')}Spielen`;
   $('#d-play').focus({ preventScroll: true });
 }
 
+/* Erfolge + Spieldauer laden (beides darf fehlen – dann bleibt der Bereich einfach weg) */
+function loadDetailInfo(g) {
+  const info = state.dInfo;
+  const done = (key) => (r) => {
+    if (state.detail !== g.id) return;
+    info[key] = r && r.ok ? r : false;
+    renderDetailInfo(g);
+  };
+  if (info.ach === null) {
+    if (g.source === 'steam' && g.appid) { info.ach = 'loading'; api('achievements', g.id).then(done('ach')).catch(() => done('ach')(null)); }
+    else info.ach = false;
+  }
+  if (info.hltb === null) { info.hltb = 'loading'; api('hltb', g.id).then(done('hltb')).catch(() => done('hltb')(null)); }
+  renderDetailInfo(g);
+}
+
+const fmtH = (h) => (h >= 10 ? Math.round(h) : String(h).replace('.', ',')) + ' Std.';
+const fmtDay = (ts) => new Date(ts * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function statTile(ico, label, value, sub = '', bar = null, cls = '') {
+  return `<div class="d-stat ${cls}">
+    <div class="ds-head">${icon(ico)}${esc(label)}</div>
+    <b>${value}</b>
+    ${bar !== null ? `<div class="ds-bar"><i style="--w:${Math.max(2, Math.min(100, bar))}%"></i></div>` : ''}
+    <span>${sub}</span></div>`;
+}
+
+function renderDetailInfo(g) {
+  const { ach, hltb } = state.dInfo || {};
+  const played = g.playtime || 0;
+  const tiles = [];
+  tiles.push(statTile('gamepad', 'Spielzeit', played ? esc(fmtHours(played)) : '–',
+    g.playCount ? `${g.playCount}× über Lumen gestartet` : !played ? 'Noch nicht gespielt' : g.source === 'manual' ? 'von Lumen gemessen' : 'laut ' + esc((SOURCES[g.source] || SOURCES.manual).label)));
+  tiles.push(statTile('clock', 'Zuletzt gespielt', g.lastPlayed ? esc(timeAgo(g.lastPlayed)) : '–',
+    g.lastPlayed ? esc(new Date(g.lastPlayed * 1000).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + ' Uhr' : played ? 'Datum unbekannt' : 'Noch nie gestartet'));
+  if (ach === 'loading') tiles.push(statTile('trophy', 'Erfolge', '<i class="ds-skel"></i>', 'Lade …', null, 'loading'));
+  else if (ach && ach.achieved !== null) tiles.push(statTile('trophy', 'Erfolge', `${ach.achieved}<small> / ${ach.total}</small>`, ach.achieved === ach.total ? 'Alle geschafft! 🏆' : `${ach.pct} % freigeschaltet`, ach.pct, 'trophy'));
+  else if (ach) tiles.push(statTile('trophy', 'Erfolge', `${ach.total}`, 'Fortschritt nicht sichtbar'));
+  if (hltb === 'loading') tiles.push(statTile('hourglass', 'Spieldauer', '<i class="ds-skel"></i>', 'Frage HowLongToBeat …', null, 'loading'));
+  else if (hltb) {
+    const main = hltb.main || hltb.plus || hltb.complete;
+    const pct = main ? Math.round(played / 60 / main * 100) : 0;
+    const left = main ? main - played / 60 : 0;
+    const sub = !played ? `Hauptstory laut HowLongToBeat` : left > 0.5 ? `noch ca. ${fmtH(Math.round(left * 10) / 10)} bis zum Story-Ende` : 'Story-Zeit erreicht ✓';
+    tiles.push(statTile('hourglass', 'Spieldauer', main ? fmtH(main) : '–', sub, played ? pct : null, 'hltb'));
+  }
+  const box = $('#d-stats');
+  box.innerHTML = tiles.join('');
+  box.style.setProperty('--n', tiles.length);
+
+  // Erfolge-Bereich (Hauptspalte)
+  let sec = $('#d-ach');
+  if (ach && ach !== 'loading' && (ach.recent.length || ach.next.length || ach.hint)) {
+    if (!sec) { sec = document.createElement('section'); sec.id = 'd-ach'; sec.className = 'd-card d-ach'; const about = $('#d-extra .d-about'); about ? about.after(sec) : $('#d-extra').prepend(sec); }
+    sec.innerHTML = achievementsHtml(ach);
+  } else if (sec) sec.remove();
+
+  // Spieldauer-Karte (Seitenspalte)
+  let card = $('#d-hltb');
+  if (hltb && hltb !== 'loading') {
+    if (!card) { card = document.createElement('section'); card.id = 'd-hltb'; card.className = 'd-card d-hltb'; $('#d-side').prepend(card); }
+    card.innerHTML = hltbHtml(hltb, played / 60);
+  } else if (card) card.remove();
+  hydrateIcons($('#detail'));
+}
+
+function achIcon(a) {
+  return `<span class="ach-ico${a.unlocked ? '' : ' locked'}">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${icon(a.unlocked ? 'trophy' : 'lock')}</span>`;
+}
+const rarity = (p) => p === null || p === undefined ? '' : p < 5 ? 'ultra' : p < 15 ? 'rare' : p < 40 ? 'uncommon' : '';
+function achRow(a, showTime) {
+  const r = rarity(a.pct);
+  return `<div class="ach-row" title="${esc(a.desc)}">${achIcon(a)}<div class="ach-txt"><b>${esc(a.name)}</b><span>${esc(a.desc || (a.unlocked ? '' : 'Geheimer Erfolg'))}</span></div>
+    <div class="ach-meta">${a.pct !== null && a.pct !== undefined ? `<em class="${r}">${String(a.pct).replace('.', ',')} %</em>` : ''}${showTime && a.time ? `<small>${esc(fmtDay(a.time))}</small>` : ''}</div></div>`;
+}
+
+function achievementsHtml(a) {
+  const head = `<div class="d-card-head">${icon('trophy')}<h3>Erfolge</h3>${a.achieved !== null ? `<span class="d-count">${a.achieved} von ${a.total}</span>` : ''}</div>`;
+  if (a.hint) return `${head}<p class="d-hint">${esc(a.hint)}</p>`;
+  const bar = `<div class="ach-progress"><i style="--w:${Math.max(1, a.pct)}%"></i></div>`;
+  const rare = a.rarest && a.rarest.pct !== null && a.rarest.pct < 20 ? `<div class="ach-rare">${achIcon(a.rarest)}<div><small>Dein seltenster Erfolg</small><b>${esc(a.rarest.name)}</b><span>Nur ${String(a.rarest.pct).replace('.', ',')} % aller Spieler haben ihn</span></div></div>` : '';
+  const recent = a.recent.length ? `<div class="ach-col"><h4>Zuletzt freigeschaltet</h4>${a.recent.slice(0, 4).map((x) => achRow(x, true)).join('')}</div>` : '';
+  const next = a.next.length ? `<div class="ach-col"><h4>Als Nächstes</h4>${a.next.slice(0, 4).map((x) => achRow(x, false)).join('')}</div>` : '';
+  const note = a.source === 'client' ? '<p class="d-hint">Auszug aus deinem Steam-Client. Für die komplette Liste mach unter Steam → Profil → Privatsphäre die Spieldetails öffentlich.</p>' : '';
+  return `${head}${bar}${rare}<div class="ach-cols">${recent}${next}</div>${note}`;
+}
+
+function hltbHtml(h, playedH) {
+  const rows = [['Hauptstory', h.main], ['Story + Extras', h.plus], ['Alles (100 %)', h.complete]].filter((r) => r[1]);
+  const max = Math.max(...rows.map((r) => r[1]), playedH);
+  const you = playedH > 0 ? `<i class="hl-you" style="--x:${Math.min(100, playedH / max * 100)}%" data-l="Du: ${esc(fmtH(Math.round(playedH * 10) / 10))}"></i>` : '';
+  return `<div class="d-card-head">${icon('hourglass')}<h3>Wie lange dauert es?</h3></div>
+    <div class="hl-rows">${rows.map(([l, v], i) => `<div class="hl-row"><span>${l}</span><div class="hl-bar"><i style="--w:${v / max * 100}%;--d:${i * 0.08}s"></i>${i === 0 ? you : ''}</div><b>${fmtH(v)}</b></div>`).join('')}</div>
+    <button class="d-link" data-url="${esc(h.url)}">Quelle: HowLongToBeat ${icon('external')}</button>`;
+}
+
 function updateDetailMeta(g) {
   $('#d-meta').innerHTML = `
-    <span>${icon('clock')}${esc(timeAgo(g.lastPlayed))}</span>
-    <span>${icon('gamepad')}${g.playtime ? `${fmtHours(g.playtime)} gespielt` : g.playCount ? `${g.playCount}× über Lumen gestartet` : 'Noch nicht gestartet'}</span>
     ${g.size ? `<span>${icon('download')}${fmtSize(g.size)}</span>` : ''}
     ${g.launchArgs ? `<span title="Startoptionen">${icon('code')}${esc(g.launchArgs)}</span>` : ''}
-    ${g.installDir ? `<span title="${esc(g.installDir)}">${icon('folder')}${esc(g.installDir.length > 46 ? '…' + g.installDir.slice(-45) : g.installDir)}</span>` : ''}`;
+    ${g.installDir ? `<span title="${esc(g.installDir)}">${icon('folder')}${esc(g.installDir.length > 46 ? '…' + g.installDir.slice(-45) : g.installDir)}</span>` : ''}
+    ${g.installed === false ? `<span>${icon('download')}Nicht installiert</span>` : ''}`;
   $('#d-fav').classList.toggle('on', g.favorite);
+  if (state.dInfo && $('#d-stats')) renderDetailInfo(g);
 }
 
 function closeDetail() {
@@ -892,7 +998,7 @@ function bindEvents() {
   $('#detail').addEventListener('mousedown', (e) => { if (e.target.classList.contains('detail-shade') || e.target.id === 'detail') closeDetail(); });
   $('#detail').addEventListener('click', (e) => {
     if (e.target.closest('[data-open-settings]')) { openSettings('pc'); return; }
-    const n = e.target.closest('.news-item[data-url]');
+    const n = e.target.closest('.news-item[data-url], .d-link[data-url]');
     if (n) api('open_url', n.dataset.url);
   });
   $('#d-title').addEventListener('keydown', (e) => {
@@ -2454,6 +2560,12 @@ const Mock = (() => {
     open_url: () => wait(true),
     refind_art: () => wait(true),
     set_launch_args: (id, a) => { const x = g(id); x.launchArgs = a; return wait(a); },
+    achievements: (id) => wait(g(id)?.name.startsWith('Counter') ? { ok: true, source: 'global', achieved: null, total: 167, pct: 0, recent: [], next: [], rarest: null, hint: 'Mach in Steam unter Profil → Privatsphäre die Spieldetails öffentlich, dann zeigt Lumen deinen Fortschritt.' } : {
+      ok: true, source: 'profil', achieved: 34, total: 54, pct: 63, all: true,
+      recent: [['Den Turm erobert', 'Besiege den Absolutisten im Turm', 9.8, 2], ['Herz des Schmieds', 'Schmiede eine legendäre Waffe', 31.4, 9], ['Zweite Chance', 'Erwecke einen Gefährten wieder', 61.2, 14], ['Gute Gesellschaft', 'Rekrutiere vier Gefährten', 72.5, 30]].map(([name, desc, pct, d]) => ({ name, desc, pct, icon: '', unlocked: true, time: Date.now() / 1000 - d * 86400 })),
+      next: [['Ehrenmodus', 'Schließe das Spiel im Ehrenmodus ab', 4.1], ['Meisterdieb', 'Stiehl 200 Gegenstände', 18.6], ['Bücherwurm', 'Lies 100 Bücher', 22.0]].map(([name, desc, pct]) => ({ name, desc, pct, icon: '', unlocked: false, time: 0 })),
+      rarest: { name: 'Den Turm erobert', desc: '', pct: 9.8, icon: '', unlocked: true, time: 0 } }),
+    hltb: (id) => wait(g(id)?.name.startsWith('Minecraft') ? { ok: false } : { ok: true, name: g(id)?.name, main: 75, plus: 118, complete: 176, url: 'https://howlongtobeat.com/game/68033' }),
     news: () => wait([{ title: 'Patch 8 ist da: Neue Enden und Fotomodus', date: Date.now() / 1000 - 86400 * 3, url: 'https://example.com', text: 'Das bisher größte Update bringt neue Inhalte, Verbesserungen und hunderte Fehlerbehebungen.' }, { title: 'Hotfix 2', date: Date.now() / 1000 - 86400 * 20, url: 'https://example.com', text: 'Stabilitätsverbesserungen.' }]),
     whats_new: () => wait({ show: true, version: '2.0.0', changes: [['2.0.0', ['Screenshots in der Detailansicht', 'Fenster „Was ist neu“']], ['1.9.0', ['Sammlungen']]] }),
     system_info: () => wait(mockSystem),

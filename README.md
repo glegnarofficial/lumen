@@ -70,7 +70,12 @@ Für Steam-Spiele liest Lumen die **echte Spielzeit** und „zuletzt gespielt“
 
 ## Detailansicht
 
-Beschreibung, Bewertungen, **Screenshots**, **Neuigkeiten/Patchnotes** (Steam) (Klick = groß, Pfeiltasten blättern), Leistungs-Check, Spielzeit und Größe. Im ⋯-Menü: Sammlung, Preise vergleichen, **Store-Seite**, Cover, Umbenennen, Ordner, Ausblenden.
+Oben ein großes Titelbild, darunter Kacheln mit **Spielzeit**, **zuletzt gespielt**, **Erfolgen** (Steam) und **Spieldauer** laut HowLongToBeat.
+
+- **Erfolge:** Fortschritt, zuletzt freigeschaltet, dein seltenster Erfolg und die nächsten Ziele. Für die komplette Liste in Steam unter Profil → Privatsphäre die *Spieldetails* öffentlich machen – sonst zeigt Lumen einen Auszug aus dem Steam-Client.
+- **Wie lange dauert es?** Hauptstory, Story + Extras und 100 % – mit Markierung deiner eigenen Spielzeit.
+
+Außerdem: Beschreibung, Bewertungen, **Screenshots**, **Neuigkeiten/Patchnotes** (Steam) (Klick = groß, Pfeiltasten blättern), Leistungs-Check, Spielzeit und Größe. Im ⋯-Menü: Sammlung, Preise vergleichen, **Store-Seite**, Cover, Umbenennen, Ordner, Ausblenden.
 
 Nach jedem Update zeigt Lumen einmal kurz, **was neu ist** (siehe auch `CHANGELOG.md`). Angedockt in einem halben Bildschirm passt sich die Oberfläche automatisch an.
 

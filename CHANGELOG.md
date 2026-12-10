@@ -1,5 +1,10 @@
 # Was ist neu in Lumen
 
+## 2.13.0
+- Neue Spielseite: großes Titelbild über die ganze Breite und darunter vier Kacheln mit Spielzeit, zuletzt gespielt, Erfolgen und Spieldauer
+- Steam-Erfolge: Fortschritt, zuletzt freigeschaltete, dein seltenster Erfolg und die nächsten, die die meisten Spieler schaffen (mit Seltenheit in %)
+- „Wie lange dauert es?“: Hauptstory, Story + Extras und 100 % laut HowLongToBeat – mit Markierung, wo du gerade stehst
+
 ## 2.12.3
 - RGB-Beleuchtung: Licht geht beim Herunterfahren und Neustarten jetzt automatisch aus (abschaltbar unter „Geräte & Anschlüsse“)
 - Neu: optional Licht aus, wenn Lumen beendet wird

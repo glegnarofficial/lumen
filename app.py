@@ -22,6 +22,7 @@ import webview
 
 import artwork
 import deals
+import gameinfo
 import owned
 import perf
 import plugins
@@ -821,6 +822,50 @@ class Api:
         return {"perf": self._perf_for(info), "rating": (info or {}).get("rating"),
                 "metacritic": (info or {}).get("metacritic"), "system": self._system(),
                 "screenshots": (info or {}).get("screenshots") or [], "description": (info or {}).get("description")}
+
+    # ------------------------------------------------------------------ Spielseite: Erfolge & Spieldauer
+    def _steam_id64s(self):
+        ids = []
+        acc = ((self._state.get("owned") or {}).get("steam") or {}).get("id64")
+        if acc:
+            ids.append(str(acc))
+        ids += [u["id"] for u in self._steam_ids() if u["id"] not in ids]
+        return ids[:3]
+
+    def achievements(self, gid):
+        """Steam-Erfolge eines Spiels (10 Minuten zwischengespeichert)."""
+        g = self._games.get(gid)
+        appid = g and ((g.get("art") or {}).get("steam_appid") or self._state["art"].get(gid, {}).get("steam_appid"))
+        if not g or g["source"] != "steam" or not appid:
+            return {"ok": False, "error": "Erfolge gibt es nur für Steam-Spiele"}
+        key = f"ach:{appid}"
+        hit = self._news_cache.get(key)
+        if hit and time.time() - hit[0] < 600:
+            return hit[1]
+        try:
+            res = gameinfo.steam_achievements(appid, self._steam_id64s())
+        except Exception as exc:  # noqa: BLE001
+            res = {"ok": False, "error": str(exc)}
+        self._news_cache[key] = (time.time(), res)
+        return res
+
+    def hltb(self, gid):
+        """Spieldauer laut HowLongToBeat (14 Tage gespeichert, Fehlschläge 2 Tage)."""
+        g = self._games.get(gid)
+        if not g:
+            return {"ok": False, "error": "Spiel nicht gefunden"}
+        name = self._state["user"].get(gid, {}).get("name") or g["name"]
+        store = self._state.setdefault("hltb", {})
+        hit = store.get(gid)
+        if hit and hit.get("q") == name and time.time() - hit.get("at", 0) < (14 if hit["res"].get("ok") else 2) * 86400:
+            return hit["res"]
+        try:
+            res = gameinfo.howlongtobeat(name)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}  # Netzwerkfehler nicht speichern
+        store[gid] = {"q": name, "at": time.time(), "res": res}
+        self._save()
+        return res
 
     # ------------------------------------------------------------------ Wunschliste
     WISH_INTERVAL = 6 * 3600
