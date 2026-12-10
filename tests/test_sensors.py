@@ -108,6 +108,6 @@ def test_reader_fallbacks():
     rd = S.Reader(run=run, http_json=http)
     out = rd.read()
     assert rd.source == "nvidia-smi" and S.summary(out)["gpu"]["value"] == 50
-    rd2 = S.Reader(run=run, http_json=lambda url, timeout=2: LHM)
+    rd2 = S.Reader(run=run, http_json=lambda url, timeout=2: LHM, processes=lambda: [r"C:\\LHM\\LibreHardwareMonitor.exe"])
     out2 = rd2.read()
     assert rd2.sources == ["LibreHardwareMonitor"] and "cpu" in S.summary(out2)
