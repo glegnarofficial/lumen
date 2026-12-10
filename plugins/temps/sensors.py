@@ -347,11 +347,12 @@ class Reader:
         procs = " ".join(p.lower() for p in self.processes())
         found, used = [], []
         if mode in ("auto", "lhm"):
-            if self.http_json:
+            lhm_running = "librehardwaremonitor" in procs or "openhardwaremonitor" in procs
+            if self.http_json and (lhm_running or not IS_WIN or mode == "lhm"):  # sonst wartet Windows 2 s auf localhost
                 got = self._try("lhm_web", lambda: read_lhm_web(self.http_json, lhm_url))
                 if got:
                     found, used = got, ["LibreHardwareMonitor"]
-            if not found and IS_WIN and ("librehardwaremonitor" in procs or "openhardwaremonitor" in procs or mode == "lhm"):
+            if not found and IS_WIN and (lhm_running or mode == "lhm"):
                 got = self._try("lhm_wmi", lambda: read_lhm_wmi(self.run))
                 if got:
                     found, used = got, ["LibreHardwareMonitor (WMI)"]

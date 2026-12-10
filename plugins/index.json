@@ -22,7 +22,7 @@
     {
       "id": "temps",
       "name": "Temperaturen",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "Lumen",
       "icon": "thermo",
       "color": "#ff8a4c",
