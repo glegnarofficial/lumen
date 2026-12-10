@@ -174,7 +174,10 @@ def _temps_plugin():
     m = plugins.PluginManager(root / "plugins", {}, lambda: None, lambda: [], lambda e, p: None, lambda t, b: None,
                               lambda *a: None, lambda u: None)
     m.install("temps")
-    time.sleep(4)
+    for _ in range(40):  # erste Messung abwarten (PowerShell startet auf frischen Rechnern langsam)
+        if (root / "sensors.json").is_file():
+            break
+        time.sleep(0.5)
     ui = m.ui("temps")
     assert ui["ok"], ui
     inst = m.loaded["temps"]

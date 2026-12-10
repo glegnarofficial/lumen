@@ -368,7 +368,7 @@ class Reader:
                 self._nvidia_ok = False  # keine NVIDIA-Karte – nicht weiter versuchen
         if IS_WIN and not any(s["group"] in ("cpu", "board") and s["kind"] == "temp" for s in found):
             t, cached = self._acpi
-            if now - t > 15 or not t:
+            if now - t > 60 or not t:
                 cached = self._try("acpi", lambda: read_acpi(self.run))
                 self._acpi = (now, cached)
             if cached:
