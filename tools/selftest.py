@@ -90,6 +90,29 @@ def _src_toggle():
 check("Quellen an/aus (live)", _src_toggle)
 
 
+def _hltb_live():
+    import gameinfo
+    cands = gameinfo._hltb_discover()
+    res = gameinfo.howlongtobeat("Portal 2")
+    return {"kandidaten": cands[:6], "genutzt": dict(gameinfo._hltb_api), "portal2": res,
+            "bg3": gameinfo.howlongtobeat("Baldur's Gate 3")}
+
+
+def _ach_live():
+    import gameinfo
+    import owned
+    acc = owned.resolve_steam_id("https://steamcommunity.com/id/glegnartv/")
+    out = {"global620": len(gameinfo.global_percentages("620"))}
+    for appid in ("620", "1091500", "271590"):
+        r = gameinfo.steam_achievements(appid, [acc["id64"]])
+        out[appid] = {k: r.get(k) for k in ("ok", "source", "achieved", "total", "error", "hint")}
+    return out
+
+
+check("HowLongToBeat (live)", _hltb_live)
+check("Steam-Erfolge (live)", _ach_live)
+
+
 def _owned_live():
     import owned
     acc = owned.resolve_steam_id("https://steamcommunity.com/id/glegnartv/")
