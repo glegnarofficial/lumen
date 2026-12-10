@@ -3,13 +3,13 @@
     {
       "id": "fancontrol",
       "name": "Lüftersteuerung",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "author": "Lumen",
       "icon": "fan",
       "color": "#5ad1ff",
       "min_lumen": "2.11.0",
       "summary": "Leise im Alltag, kühl beim Zocken – schaltet Fan-Control-Profile automatisch, wenn ein Spiel läuft.",
-      "description": "Arbeitet mit dem kostenlosen Fan Control zusammen: Lumen erkennt laufende Spiele und wechselt automatisch auf dein Spiel-Profil (auch pro Spiel), danach zurück auf leise. Zeigt Temperatur und Lüfter der Grafikkarte, warnt bei Hitze und kann optional alle Sensoren aus LibreHardwareMonitor anzeigen.",
+      "description": "Arbeitet mit dem kostenlosen Fan Control zusammen: Lumen erkennt laufende Spiele und wechselt automatisch auf dein Spiel-Profil (auch pro Spiel), danach zurück auf leise. Zeigt Temperatur und Lüfter der Grafikkarte, warnt bei Hitze und zeigt zusammen mit dem Plugin „Temperaturen“ Prozessor, Mainboard, SSD und alle Lüfterdrehzahlen live an.",
       "files": [
         "plugin.json",
         "plugin.py"
@@ -17,6 +17,26 @@
       "tags": [
         "Hardware",
         "Automatik"
+      ]
+    },
+    {
+      "id": "temps",
+      "name": "Temperaturen",
+      "version": "1.0.0",
+      "author": "Lumen",
+      "icon": "thermo",
+      "color": "#ff8a4c",
+      "min_lumen": "2.14.0",
+      "summary": "Prozessor, Grafikkarte, Mainboard, SSD und Lüfter auf einen Blick – mit Verlauf, Höchstwerten pro Spiel und Hitze-Warnung.",
+      "description": "Zeigt alle Temperaturen und Lüfterdrehzahlen deines PCs mit Verlaufskurve. Die Grafikkarte (NVIDIA) klappt sofort, für Prozessor, Mainboard und SSD liest Lumen die Werte aus dem kostenlosen LibreHardwareMonitor oder aus HWiNFO mit. Merkt sich, wie heiß es in deinen letzten Spielen wurde, warnt bei Hitze und liefert die Werte auch an die Lüftersteuerung.",
+      "files": [
+        "plugin.json",
+        "plugin.py",
+        "sensors.py"
+      ],
+      "tags": [
+        "Hardware",
+        "Überwachung"
       ]
     },
     {

@@ -11,6 +11,7 @@ sondern arbeitet mit dem kostenlosen „Fan Control“ (https://getfancontrol.co
 """
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -235,6 +236,15 @@ class FanPlugin:
         self._lhm_cache = (time.time(), result)
         return result
 
+    def shared(self):
+        """Messwerte des Plugins „Temperaturen“ (falls installiert): …\\Lumen\\sensors.json, höchstens 20 s alt."""
+        try:
+            f = Path(self.ctx.data_dir).parents[2] / "sensors.json"
+            data = json.loads(f.read_text("utf-8"))
+        except (OSError, ValueError, IndexError):
+            return None
+        return data if time.time() - float(data.get("at") or 0) < 20 else None
+
     def _check_alert(self, gpu):
         limit = self.ctx.get("alert")
         if not limit or not gpu or gpu.get("temp") is None:
@@ -268,7 +278,20 @@ class FanPlugin:
                                                        f"Last {gpu['load']:.0f} %" if gpu.get("load") is not None else "") if x),
                           "tone": "bad" if (t or 0) >= 83 else "warn" if (t or 0) >= 75 else "ok", "icon": "thermo",
                           "meter": min(100, max(0, ((t or 0) - 30) / 60 * 100))})
-        if lhm and lhm.get("cpu"):
+        shared = self.shared()
+        summ = (shared or {}).get("summary") or {}
+        if not gpu and summ.get("gpu"):
+            t = summ["gpu"]["value"]
+            stats.append({"label": "Grafikkarte", "value": f"{t:.0f} °C", "icon": "thermo", "spark": summ["gpu"].get("spark"),
+                          "tone": "bad" if t >= 83 else "warn" if t >= 75 else "ok", "meter": min(100, max(0, (t - 30) / 60 * 100))})
+        elif gpu and summ.get("gpu"):
+            stats[-1]["spark"] = summ["gpu"].get("spark")
+        if summ.get("cpu"):
+            t = summ["cpu"]["value"]
+            stats.append({"label": "Prozessor", "value": f"{t:.0f} °C", "icon": "cpu", "spark": summ["cpu"].get("spark"),
+                          "sub": f"max {summ['cpu']['max']:.0f} °C" if summ["cpu"].get("max") else "",
+                          "tone": "bad" if t >= 90 else "warn" if t >= 80 else "ok", "meter": min(100, max(0, (t - 30) / 65 * 100))})
+        elif lhm and lhm.get("cpu"):
             stats.append({"label": "Prozessor", "value": lhm["cpu"].replace(" ", " "), "icon": "cpu"})
         blocks.append({"type": "status", "items": stats})
 
@@ -303,6 +326,41 @@ class FanPlugin:
         blocks.append({"type": "buttons", "items": [
             {"label": "Normal jetzt", "action": "apply", "payload": "normal", "icon": "moon"},
             {"label": "Spielen jetzt", "action": "apply", "payload": "game", "icon": "bolt", "primary": True}]})
+
+        # Temperaturen & Lüfter (aus dem Plugin „Temperaturen“)
+        if shared:
+            sens = shared.get("sensors") or []
+            names = {"cpu": "Prozessor", "gpu": "Grafikkarte", "board": "Mainboard", "drive": "SSD"}
+            tones = {"cpu": (80, 90), "gpu": (75, 85), "board": (60, 75), "drive": (55, 70)}
+            rows = []
+            for key, label in names.items():
+                x = summ.get(key)
+                if x:
+                    warm, hot = tones[key]
+                    rows.append({"name": label, "value": x["value"], "unit": "°C", "max": x.get("max"), "lo": 20, "hi": 100,
+                                 "tone": "bad" if x["value"] >= hot else "warn" if x["value"] >= warm else "ok", "spark": x.get("spark") or []})
+            fans = [x for x in sens if x.get("kind") == "fan" and x.get("value") is not None]
+            pcts = [x for x in sens if x.get("kind") == "fanpct" and x.get("value") is not None]
+            top = max([x["value"] for x in fans] + [2000])
+            inner = [{"type": "sensors", "title": "Temperaturen", "icon": "thermo", "items": rows}] if rows else []
+            if fans:
+                inner.append({"type": "sensors", "title": "Lüfter-Drehzahl", "icon": "fan",
+                              "items": [{"name": x["name"], "value": x["value"], "unit": "RPM", "lo": 0, "hi": top, "max": x.get("max")} for x in fans]})
+            if pcts:
+                inner.append({"type": "sensors", "title": "Lüfter-Leistung", "icon": "gauge",
+                              "items": [{"name": x["name"], "value": x["value"], "unit": "%", "lo": 0, "hi": 100} for x in pcts]})
+            if not summ.get("cpu"):
+                inner.append({"type": "text", "tone": "muted", "text": "Für Prozessor- und Mainboard-Temperaturen im Plugin „Temperaturen“ LibreHardwareMonitor einrichten."})
+            spinning = sum(1 for x in fans if x["value"] > 0)
+            blocks.append({"type": "group", "id": "temps", "title": "Temperaturen & Lüfter", "icon": "thermo", "collapsed": False,
+                           "sub": " · ".join(x for x in (f"CPU {summ['cpu']['value']:.0f} °C" if summ.get("cpu") else "",
+                                                       f"GPU {summ['gpu']['value']:.0f} °C" if summ.get("gpu") else "",
+                                                       f"{spinning}/{len(fans)} Lüfter drehen" if fans else "") if x),
+                           "blocks": inner})
+        else:
+            blocks.append({"type": "notice", "tone": "info", "title": "Tipp: Alle Temperaturen hier sehen",
+                           "text": "Installiere unter Plugins zusätzlich „Temperaturen“. Dann zeigt die Lüftersteuerung hier Prozessor, Mainboard, "
+                                   "SSD und alle Lüfterdrehzahlen live mit Verlauf an."})
 
         # Profile pro Spiel
         per_game = self.ctx.get("per_game") or {}

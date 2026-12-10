@@ -1214,3 +1214,30 @@ body.couch .toasts { bottom: 70px; }
 }
 body.couch .detail-body { padding: 0 90px 90px; }
 body.couch .d-stat > b { font-size: 30px; }
+
+/* Plugin-Baustein „sensors“ + Verlaufskurven (2.14) */
+.pstat { position: relative; overflow: hidden; }
+.pstat > :not(.pspark) { position: relative; z-index: 1; }
+.pspark { position: absolute; right: 14px; top: 14px; width: 38%; height: 38px; opacity: .9; pointer-events: none; }
+.pspark polygon { fill: url(#none); fill: color-mix(in srgb, var(--sc, var(--accent)) 14%, transparent); }
+.pspark polygon, .psspark polygon { fill: color-mix(in srgb, var(--sc, var(--accent)) 22%, transparent); stroke: none; }
+.pspark polyline, .psspark polyline { fill: none; stroke: var(--sc, var(--accent)); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.pstat.ok { --sc: #3ddc84; } .pstat.warn { --sc: #ffb35a; } .pstat.bad { --sc: #ff6b70; }
+.psens { padding: 14px 18px 10px; border-radius: 14px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.psens + .psens { margin-top: 10px; }
+.psens-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.psens-head [data-icon] { width: 15px; height: 15px; color: var(--dim); }
+.psens-head b { font-size: 13px; font-weight: 650; }
+.psens-head span { font-size: 12px; color: var(--dim); }
+.psrow { --sc: var(--accent-2); display: grid; grid-template-columns: minmax(120px, 1.3fr) 90px minmax(90px, 1.6fr) 76px 76px; align-items: center; gap: 14px; padding: 6px 0; font-size: 13px; border-top: 1px solid var(--line); }
+.psens-head + .psrow { border-top: 0; }
+.psrow.ok { --sc: #3ddc84; } .psrow.warn { --sc: #ffb35a; } .psrow.bad { --sc: #ff6b70; }
+.psname { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psspark { width: 90px; height: 24px; display: block; }
+.psbar { position: relative; height: 7px; border-radius: 99px; background: rgba(255,255,255,.07); }
+.psbar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--sc); box-shadow: 0 0 10px color-mix(in srgb, var(--sc) 50%, transparent); transition: width .6s var(--ease); }
+.psbar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: rgba(255,255,255,.65); }
+.psrow b { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.psrow.warn b { color: #ffb35a; } .psrow.bad b { color: #ff6b70; }
+.psrow small { text-align: right; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) { .psrow { grid-template-columns: minmax(90px, 1fr) minmax(60px, 1fr) 64px; } .psrow .psspark, .psrow small { display: none; } }

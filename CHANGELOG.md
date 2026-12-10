@@ -1,5 +1,11 @@
 # Was ist neu in Lumen
 
+## 2.14.0
+- Neues Plugin „Temperaturen“: Prozessor, Grafikkarte, Mainboard, SSD und alle Lüfter auf einen Blick – mit Verlaufskurve und Höchstwerten
+- Merkt sich, wie heiß Prozessor und Grafikkarte in deinen letzten Spielen wurden, und warnt bei Hitze
+- Grafikkarte (NVIDIA) klappt sofort; Prozessor, Mainboard und SSD kommen aus dem kostenlosen LibreHardwareMonitor oder aus HWiNFO
+- Lüftersteuerung 1.2: zeigt jetzt alle Temperaturen und Lüfterdrehzahlen live direkt bei den Profilen
+
 ## 2.13.0
 - Neue Spielseite: großes Titelbild über die ganze Breite und darunter vier Kacheln mit Spielzeit, zuletzt gespielt, Erfolgen und Spieldauer
 - Steam-Erfolge: Fortschritt, zuletzt freigeschaltete, dein seltenster Erfolg und die nächsten, die die meisten Spieler schaffen (mit Seltenheit in %)

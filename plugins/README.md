@@ -7,6 +7,7 @@ Plugins erweitern Lumen um neue Funktionen. In Lumen: **Erweiterungen → Plugin
 | Plugin | Was es macht |
 |---|---|
 | **RGB-Beleuchtung** (`rgb`) | Steuert alle Geräte, die [OpenRGB](https://openrgb.org) kennt: 13 Vorlagen (u. a. Vice City im GTA-6-Look), Effekte, eigene Farben, Temperatur-Modus, Vorlage pro Spiel. |
+| **Temperaturen** (`temps`) | Prozessor, Grafikkarte, Mainboard, SSD und Lüfter mit Verlauf, Höchstwerte pro Spiel, Hitze-Warnung. Liest [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor), HWiNFO (Shared Memory) und nvidia-smi. |
 | **Lüftersteuerung** (`fancontrol`) | Schaltet Profile von [Fan Control](https://getfancontrol.com) automatisch um, wenn ein Spiel läuft (auch pro Spiel), zeigt Temperatur/Lüfter der Grafikkarte, warnt bei Hitze, optional LibreHardwareMonitor. |
 
 ## Eigenes Plugin schreiben

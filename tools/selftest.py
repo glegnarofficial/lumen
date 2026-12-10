@@ -165,6 +165,33 @@ def _plugins_live():
 check("Plugins + Spiel-Erkennung", _plugins_live)
 
 
+def _temps_plugin():
+    import json as _json
+    import tempfile
+    from pathlib import Path
+    import plugins
+    root = Path(tempfile.mkdtemp())
+    m = plugins.PluginManager(root / "plugins", {}, lambda: None, lambda: [], lambda e, p: None, lambda t, b: None,
+                              lambda *a: None, lambda u: None)
+    m.install("temps")
+    time.sleep(4)
+    ui = m.ui("temps")
+    assert ui["ok"], ui
+    inst = m.loaded["temps"]
+    shared = _json.loads((root / "sensors.json").read_text("utf-8"))
+    m.install("fancontrol")
+    fan = m.ui("fancontrol")
+    assert fan["ok"], fan
+    out = {"quellen": inst.reader.sources, "fehler": inst.reader.errors, "sensoren": len(inst.current),
+           "bereiche": {k: v["value"] for k, v in shared["summary"].items()},
+           "bausteine": [b["type"] for b in ui["blocks"]], "fan_bausteine": [b.get("title") or b["type"] for b in fan["blocks"]][:8]}
+    m.stop_all()
+    return out
+
+
+check("Plugin Temperaturen", _temps_plugin)
+
+
 def _rgb_plugin():
     import tempfile
     from pathlib import Path

@@ -1,0 +1,12 @@
+{
+  "id": "temps",
+  "name": "Temperaturen",
+  "version": "1.0.0",
+  "author": "Lumen",
+  "icon": "thermo",
+  "color": "#ff8a4c",
+  "entry": "plugin.py",
+  "min_lumen": "2.14.0",
+  "summary": "Prozessor, Grafikkarte, Mainboard, SSD und Lüfter auf einen Blick – mit Verlauf, Höchstwerten pro Spiel und Hitze-Warnung.",
+  "description": "Zeigt alle Temperaturen und Lüfterdrehzahlen deines PCs mit Verlaufskurve. Die Grafikkarte (NVIDIA) klappt sofort, für Prozessor, Mainboard und SSD liest Lumen die Werte aus dem kostenlosen LibreHardwareMonitor oder aus HWiNFO mit. Merkt sich, wie heiß es in deinen letzten Spielen wurde, warnt bei Hitze und liefert die Werte auch an die Lüftersteuerung."
+}

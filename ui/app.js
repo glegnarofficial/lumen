@@ -2312,7 +2312,20 @@ function pluginBlock(b, i) {
           <b>${esc(x.value)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}
           ${x.swatch ? `<div class="pswatch" style="background:${grad(x.swatch)}"></div>` : ''}
           ${x.meter !== undefined ? `<div class="pmeter"><i style="width:${Math.round(x.meter)}%"></i></div>` : ''}
+          ${x.spark && x.spark.length > 2 ? sparkSvg(x.spark, 'pspark') : ''}
         </div>`).join('')}</div>`;
+    case 'sensors': {
+      const fmt = (v, u) => v === null || v === undefined ? '–' : `${u === 'RPM' ? Math.round(v) : String(Math.round(v * 10) / 10).replace('.', ',')}${u === 'RPM' ? ' RPM' : u === '%' ? ' %' : ' °C'}`;
+      const pos = (v, x) => Math.max(0, Math.min(100, ((v - x.lo) / ((x.hi - x.lo) || 1)) * 100));
+      return `<div class="psens">${b.title ? `<div class="psens-head">${b.icon ? icon(b.icon) : ''}<b>${esc(b.title)}</b>${b.sub ? `<span>${esc(b.sub)}</span>` : ''}</div>` : ''}
+        ${b.items.map((x) => `<div class="psrow ${x.tone || ''}">
+          <span class="psname" title="${esc(x.name)}">${esc(x.name)}</span>
+          ${x.spark && x.spark.length > 2 ? sparkSvg(x.spark, 'psspark') : '<span class="psspark"></span>'}
+          <span class="psbar"><i style="width:${pos(x.value, x)}%"></i>${x.max !== null && x.max !== undefined ? `<em style="left:${pos(x.max, x)}%" title="Höchstwert ${esc(fmt(x.max, x.unit))}"></em>` : ''}</span>
+          <b>${esc(fmt(x.value, x.unit))}</b>
+          <small>${x.max !== null && x.max !== undefined ? `max ${esc(fmt(x.max, x.unit))}` : ''}</small>
+        </div>`).join('')}</div>`;
+    }
     case 'notice':
       return `<div class="plug-notice ${b.tone || 'info'}">${b.title ? `<b>${esc(b.title)}</b>` : ''}<p>${esc(b.text || '')}</p>
         ${(b.actions || []).length ? `<div class="pbtns">${b.actions.map(btn).join('')}</div>` : ''}</div>`;
@@ -2364,6 +2377,16 @@ function pluginBlock(b, i) {
     default:
       return '';
   }
+}
+
+function sparkSvg(vals, cls) {
+  const v = vals.filter((x) => typeof x === 'number');
+  if (v.length < 2) return '';
+  let lo = Math.min(...v), hi = Math.max(...v);
+  if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; }
+  const W = 100, H = 28;
+  const pts = v.map((x, i) => `${(i / (v.length - 1) * W).toFixed(1)},${(H - 2 - ((x - lo) / (hi - lo)) * (H - 4)).toFixed(1)}`);
+  return `<svg class="${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polygon points="0,${H} ${pts.join(' ')} ${W},${H}"/><polyline points="${pts.join(' ')}"/></svg>`;
 }
 
 function grad(cols, loop) {
